@@ -7,6 +7,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.schemas.partial_update import reject_explicit_nulls
+
 
 class SystemPromptRead(BaseModel):
     """Response schema for a system prompt (metadata)."""
@@ -41,7 +43,12 @@ class SystemPromptUpdate(BaseModel):
     )
 
     @model_validator(mode="after")
-    def validate_has_mutation(self) -> "SystemPromptUpdate":
+    def _reject_explicit_nulls(self) -> SystemPromptUpdate:
+        reject_explicit_nulls(self, ("name", "content"))
+        return self
+
+    @model_validator(mode="after")
+    def validate_has_mutation(self) -> SystemPromptUpdate:
         """Require at least one updatable field."""
         if self.name is None and self.content is None:
             raise ValueError("At least one of 'name' or 'content' must be provided")

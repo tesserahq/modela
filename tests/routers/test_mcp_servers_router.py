@@ -186,3 +186,47 @@ def test_refresh_mcp_server_tools(client: TestClient, existing_mcp_server):
     body = r.json()
     assert body["server_id"] == existing_mcp_server.server_id
     assert body["tools_count"] == 2
+
+
+def test_create_mcp_server_duplicate_server_id_returns_409(
+    client: TestClient, existing_mcp_server
+):
+    r = client.post(
+        "/mcp-servers",
+        json=_create_payload(server_id=existing_mcp_server.server_id),
+    )
+    assert r.status_code == 409
+    assert "already exists" in r.json()["detail"]
+
+
+def test_update_mcp_server_to_existing_server_id_returns_409(
+    client: TestClient, existing_mcp_server
+):
+    other = client.post("/mcp-servers", json=_create_payload()).json()
+    r = client.patch(
+        f"/mcp-servers/{other['id']}",
+        json={"server_id": existing_mcp_server.server_id},
+    )
+    assert r.status_code == 409
+    assert (
+        client.get(f"/mcp-servers/{other['id']}").json()["server_id"]
+        == other["server_id"]
+    )
+
+
+def test_create_mcp_server_reusing_deleted_server_id_returns_409(
+    client: TestClient, existing_mcp_server
+):
+    server_id = existing_mcp_server.server_id
+    assert client.delete(f"/mcp-servers/{existing_mcp_server.id}").status_code == 204
+    r = client.post("/mcp-servers", json=_create_payload(server_id=server_id))
+    assert r.status_code == 409
+    assert "deleted server" in r.json()["detail"]
+
+
+def test_update_mcp_server_null_on_required_field_returns_422(
+    client: TestClient, existing_mcp_server
+):
+    r = client.patch(f"/mcp-servers/{existing_mcp_server.id}", json={"url": None})
+    assert r.status_code == 422
+    assert "url cannot be null" in r.text

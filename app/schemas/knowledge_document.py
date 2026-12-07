@@ -2,7 +2,9 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.schemas.partial_update import reject_explicit_nulls
 
 MAX_RAW_CONTENT_BYTES = 1_048_576  # 1 MiB, per PRD 0019
 
@@ -29,6 +31,11 @@ class KnowledgeDocumentUpdate(BaseModel):
     _raw_content_within_byte_limit = field_validator("raw_content")(
         _validate_raw_content_bytes
     )
+
+    @model_validator(mode="after")
+    def _reject_explicit_nulls(self) -> "KnowledgeDocumentUpdate":
+        reject_explicit_nulls(self, ("title", "raw_content"))
+        return self
 
 
 class KnowledgeDocumentRead(BaseModel):

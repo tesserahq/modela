@@ -42,7 +42,7 @@ opentelemetry-instrumentation-httpx = "^0.63b1"
 prometheus-fastapi-instrumentator = "^8.1.0"
 opentelemetry-instrumentation-celery = "0.63b1"
 opentelemetry-exporter-otlp-proto-grpc = "^1.42.1"
-grpcio = "^1.85.3"
+grpcio = "^1.86.0"
 opentelemetry-sdk = "^1.42.1"
 prometheus-client = ">=0.23.1"
 
@@ -58,7 +58,7 @@ fastapi-pagination = "^0.16.3"
 # tessera-sdk = { path = "../tessera-sdk-py/", develop = true }
 tessera-sdk = { git = "https://github.com/tesserahq/tessera-sdk-py.git", branch = "main" }
 pytz = "^2026"
-postmarker = "^1.0"
+postmarker = "^4.0"
 mako = "^1.4.3"
 faststream = {extras = ["nats"], version = "^0.7.9"}
 
@@ -75,7 +75,7 @@ pyyaml = "^6.0.4"
 
 [tool.poetry.dependencies.uvicorn]
 extras = [ "standard" ]
-version = "^0.54.0"
+version = "^0.55.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^9.2.0"

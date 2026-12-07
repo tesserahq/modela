@@ -2,8 +2,9 @@
 
 import pytest
 
-from app.schemas.mcp_server import MCPServerCreate, MCPServerUpdate
+from app.exceptions.conflict_error import ConflictError
 from app.repositories.mcp_server_repository import MCPServerRepository
+from app.schemas.mcp_server import MCPServerCreate, MCPServerUpdate
 
 
 def test_create_mcp_server_with_nullable_credential_id(db):
@@ -28,7 +29,7 @@ def test_create_mcp_server_with_nullable_credential_id(db):
 
 
 def test_create_mcp_server_duplicate_server_id_fails(db):
-    """Creating duplicate server_id raises ValueError."""
+    """Creating duplicate server_id raises ConflictError."""
     repo = MCPServerRepository(db)
     payload = MCPServerCreate(
         server_id="linden",
@@ -36,7 +37,7 @@ def test_create_mcp_server_duplicate_server_id_fails(db):
         url="https://api.mylinden.family/mcp",
     )
     repo.create_mcp_server(payload)
-    with pytest.raises(ValueError, match="already exists"):
+    with pytest.raises(ConflictError, match="already exists"):
         repo.create_mcp_server(payload)
 
 

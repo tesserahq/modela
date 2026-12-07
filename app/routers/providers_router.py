@@ -16,6 +16,7 @@ from app.schemas.provider import (
     ProviderCatalogChangeRead,
     ProviderCatalogChangeReview,
     ProviderCatalogCheckResponse,
+    ProviderCatalogCheckStatus,
     ProviderModelSchema,
     ProviderSchema,
 )
@@ -91,6 +92,33 @@ def check_provider_catalog(
     return ProviderCatalogCheckResponse(task_id=result.id)
 
 
+_TASK_STATES = {
+    "PENDING": "pending",
+    "RECEIVED": "pending",
+    "RETRY": "pending",
+    "STARTED": "running",
+    "SUCCESS": "succeeded",
+    "FAILURE": "failed",
+    "REVOKED": "failed",
+}
+
+
+@router.get(
+    "/check-catalog/{task_id}",
+    response_model=ProviderCatalogCheckStatus,
+)
+def get_provider_catalog_check(
+    task_id: UUID,
+    _authorized: bool = Depends(rbac["read"]),
+    _current_user=Depends(get_current_user),
+) -> ProviderCatalogCheckStatus:
+    """Report a catalog check's progress without exposing task results or errors."""
+    state = check_provider_model_catalog_task.AsyncResult(str(task_id)).state
+    return ProviderCatalogCheckStatus(
+        task_id=str(task_id), status=_TASK_STATES.get(state, "pending")
+    )
+
+
 @router.get("/catalog-changes", response_model=Page[ProviderCatalogChangeRead])
 def list_catalog_changes(
     db: DbSession,
@@ -115,6 +143,23 @@ def list_catalog_changes(
         ProviderModelCatalogEntry.id,
     )
     return paginate(db, query)
+
+
+@router.get(
+    "/catalog-changes/{entry_id}",
+    response_model=ProviderCatalogChangeRead,
+)
+def get_catalog_change(
+    entry_id: UUID,
+    db: DbSession,
+    _authorized: bool = Depends(rbac["read"]),
+    _current_user=Depends(get_current_user),
+) -> ProviderModelCatalogEntry:
+    """One recorded catalog change or failed check."""
+    entry = find_entry(db, entry_id)
+    if entry is None:
+        raise ResourceNotFoundError(f"Catalog change {entry_id} not found")
+    return entry
 
 
 @router.patch(

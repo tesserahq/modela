@@ -2,8 +2,9 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+from app.schemas.partial_update import reject_explicit_nulls
 from app.schemas.system_prompt import SystemPromptCompact
 
 ConfigType = Literal["chat", "summary", "generation", "scan", "embedding"]
@@ -78,6 +79,22 @@ class ModelConfigUpdate(BaseModel):
     max_tool_rounds: int | None = Field(None, ge=1, le=50)
     enabled_tools: list[str] | None = None
     expose_events: bool | None = None
+
+    @model_validator(mode="after")
+    def _reject_explicit_nulls(self) -> "ModelConfigUpdate":
+        reject_explicit_nulls(
+            self,
+            (
+                "slug",
+                "name",
+                "provider",
+                "model",
+                "config_type",
+                "is_default",
+                "expose_events",
+            ),
+        )
+        return self
 
 
 class ModelConfigResponse(ModelConfigBase):

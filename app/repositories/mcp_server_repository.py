@@ -6,12 +6,14 @@ from typing import Any, Dict, List, Optional
 from uuid import UUID
 
 from sqlalchemy import Select, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Query, Session, joinedload, selectinload
 
+from app.exceptions.conflict_error import ConflictError
 from app.models.mcp_server import MCPServer
 from app.models.model_config import model_config_mcp_servers
-from app.schemas.mcp_server import MCPServerCreate, MCPServerUpdate
 from app.repositories.soft_delete_repository import SoftDeleteRepository
+from app.schemas.mcp_server import MCPServerCreate, MCPServerUpdate
 from app.utils.db.filtering import apply_filters
 
 
@@ -80,10 +82,25 @@ class MCPServerRepository(SoftDeleteRepository[MCPServer]):
             .all()
         )
 
+    def _flush_unique_server_id(self, server_id: str) -> None:
+        """Flush in a savepoint so a unique-index violation becomes a 409, not a 500.
+
+        The unique index also covers soft-deleted servers, which the
+        soft-delete filter hides from get_mcp_server_by_server_id.
+        """
+        try:
+            with self.db.begin_nested():
+                self.db.flush()
+        except IntegrityError as exc:
+            raise ConflictError(
+                f"MCP server with server_id {server_id!r} already exists "
+                "(possibly a deleted server whose server_id is still reserved)"
+            ) from exc
+
     def create_mcp_server(self, data: MCPServerCreate) -> MCPServer:
-        """Create an MCP server. Raises ValueError if server_id exists."""
+        """Create an MCP server. Raises ConflictError if server_id exists."""
         if self.get_mcp_server_by_server_id(data.server_id) is not None:
-            raise ValueError(
+            raise ConflictError(
                 f"MCP server with server_id {data.server_id!r} already exists"
             )
 
@@ -98,7 +115,7 @@ class MCPServerRepository(SoftDeleteRepository[MCPServer]):
             extended_info=data.extended_info,
         )
         self.db.add(mcp_server)
-        self.db.flush()
+        self._flush_unique_server_id(data.server_id)
         self.db.refresh(mcp_server)
         return mcp_server
 
@@ -107,21 +124,21 @@ class MCPServerRepository(SoftDeleteRepository[MCPServer]):
         mcp_server_id: UUID,
         data: MCPServerUpdate,
     ) -> Optional[MCPServer]:
-        """Update an MCP server. Raises ValueError if new server_id exists."""
+        """Update an MCP server. Raises ConflictError if new server_id exists."""
         mcp_server = self.get_mcp_server(mcp_server_id)
         if not mcp_server:
             return None
 
         if data.server_id is not None and data.server_id != mcp_server.server_id:
             if self.get_mcp_server_by_server_id(data.server_id) is not None:
-                raise ValueError(
+                raise ConflictError(
                     f"MCP server with server_id {data.server_id!r} already exists"
                 )
         update_data = data.model_dump(exclude_unset=True)
         for key, value in update_data.items():
             setattr(mcp_server, key, value)
 
-        self.db.flush()
+        self._flush_unique_server_id(mcp_server.server_id)
         self.db.refresh(mcp_server)
         return mcp_server
 
