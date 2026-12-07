@@ -54,7 +54,7 @@ class UpdateSystemPromptCommand:
             The updated system prompt, or None if not found.
 
         Raises:
-            ValueError: If new name already exists.
+            ConflictError: If new name already exists.
         """
         prompt = self.system_prompt_repository.get_system_prompt_by_id(prompt_id)
         if prompt is None:

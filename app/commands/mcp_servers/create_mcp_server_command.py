@@ -49,7 +49,7 @@ class CreateMcpServerCommand:
             The created MCP server.
 
         Raises:
-            ValueError: If server_id already exists.
+            ConflictError: If server_id already exists.
         """
         mcp_server = self.mcp_server_service.create_mcp_server(data)
         self._publish_mcp_server_created_event(mcp_server, created_by_id)

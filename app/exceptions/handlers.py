@@ -1,6 +1,5 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from traceback import format_exception
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, status
@@ -98,12 +97,14 @@ def _describe_error(exc: Exception) -> _ErrorDescription | None:
     return None
 
 
-def _internal_error(exc: Exception) -> _ErrorDescription:
+def _internal_error() -> _ErrorDescription:
+    # Never echo the exception: tracebacks can carry SQL parameters, paths,
+    # and request data. The details reach the server log and error reporting.
     return _ErrorDescription(
         status.HTTP_500_INTERNAL_SERVER_ERROR,
         {
             "code": status.HTTP_500_INTERNAL_SERVER_ERROR,
-            "message": f"error info: {''.join(format_exception(exc))}",
+            "message": "Internal server error",
             "data": "",
         },
     )
@@ -128,7 +129,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             # Handled here, so ServerErrorMiddleware never re-raises it: log it
             # the way an unwrapped unexpected error would be.
             logger.error("Unhandled error during completion", exc_info=original)
-            error = _internal_error(original)
+            error = _internal_error()
         return _response(
             error,
             {"extensions": build_event_extensions(exc.events, exc.truncations)},
@@ -142,5 +143,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             app.add_exception_handler(exc_type, known_error_handler)
 
     @app.exception_handler(Exception)
-    async def debug_exception_handler(request: Request, exc: Exception):
-        return _response(_internal_error(exc))
+    async def internal_error_handler(request: Request, exc: Exception):
+        # Starlette's ServerErrorMiddleware re-raises after this response, so
+        # the exception is still logged and reported.
+        return _response(_internal_error())
