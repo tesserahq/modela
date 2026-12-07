@@ -23,7 +23,7 @@ from app.services.provider_catalog_history import (
 logger = get_logger("check_provider_model_catalog_task")
 
 
-@celery_app.task
+@celery_app.task(track_started=True)
 def check_provider_model_catalog_task() -> None:
     """Weekly check: diff each provider's live model list against the last
     snapshot (or the curated list on the first run), record changes, and

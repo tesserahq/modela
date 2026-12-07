@@ -126,3 +126,33 @@ def test_check_provider_catalog_queues_the_task_and_returns_task_id(client):
     assert response.status_code == 202
     assert response.json() == {"task_id": "fake-task-id-123", "status": "queued"}
     mock_task.delay.assert_called_once_with()
+
+
+@pytest.mark.parametrize(
+    ("celery_state", "status"),
+    [
+        ("PENDING", "pending"),
+        ("STARTED", "running"),
+        ("SUCCESS", "succeeded"),
+        ("FAILURE", "failed"),
+        ("SOMETHING_NEW", "pending"),
+    ],
+)
+def test_get_provider_catalog_check_reports_task_state(client, celery_state, status):
+    task_id = "8c6f1f0e-2b8f-4d5e-9a51-0d9f3c7a1b2c"
+    with patch(
+        "app.routers.providers_router.check_provider_model_catalog_task"
+    ) as mock_task:
+        mock_task.AsyncResult.return_value = MagicMock(
+            state=celery_state, result=RuntimeError("provider secret detail")
+        )
+        response = client.get(f"/providers/check-catalog/{task_id}")
+
+    assert response.status_code == 200
+    assert response.json() == {"task_id": task_id, "status": status}
+    assert "secret" not in response.text
+    mock_task.AsyncResult.assert_called_once_with(task_id)
+
+
+def test_get_provider_catalog_check_rejects_malformed_task_id(client):
+    assert client.get("/providers/check-catalog/not-a-task").status_code == 422

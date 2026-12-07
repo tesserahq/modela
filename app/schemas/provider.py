@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -49,6 +50,19 @@ class ProviderCatalogCheckResponse(BaseModel):
 
     task_id: str
     status: str = "queued"
+
+
+class ProviderCatalogCheckStatus(BaseModel):
+    """Response schema for GET /providers/check-catalog/{task_id}.
+
+    ``pending`` covers both a queued check and an unknown or expired task id:
+    the Celery result backend cannot tell them apart. ``succeeded`` means the
+    run finished; a provider whose model list could not be fetched is recorded
+    as a ``check_failed`` catalog change, not as a failed run.
+    """
+
+    task_id: str
+    status: Literal["pending", "running", "succeeded", "failed"]
 
 
 class ProviderCatalogChangeRead(BaseModel):

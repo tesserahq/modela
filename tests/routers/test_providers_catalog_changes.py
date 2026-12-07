@@ -102,3 +102,20 @@ def test_review_unknown_entry_returns_404(client):
     )
 
     assert response.status_code == 404
+
+
+def test_get_catalog_change_returns_one_entry(client, db):
+    entry = _seed(db, model_id="o4-mini")
+
+    response = client.get(f"/providers/catalog-changes/{entry.id}")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == str(entry.id)
+    assert body["model_id"] == "o4-mini"
+    assert body["reviewed_at"] is None
+
+
+def test_get_catalog_change_not_found(client):
+    response = client.get(f"/providers/catalog-changes/{uuid4()}")
+    assert response.status_code == 404
