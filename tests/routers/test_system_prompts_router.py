@@ -187,3 +187,27 @@ def test_create_system_prompt_version_not_found(client: TestClient):
         json={"content": "x"},
     )
     assert r.status_code == 404
+
+
+def test_create_system_prompt_duplicate_name_returns_409(
+    client: TestClient, setup_system_prompt
+):
+    r = client.post(
+        "/system-prompts",
+        json={"name": setup_system_prompt.name, "content": "Duplicate"},
+    )
+    assert r.status_code == 409
+    assert "already exists" in r.json()["detail"]
+
+
+def test_rename_system_prompt_to_existing_name_returns_409(
+    client: TestClient, setup_system_prompt
+):
+    other = client.post(
+        "/system-prompts", json={"name": f"other-{uuid4().hex[:10]}"}
+    ).json()
+    r = client.put(
+        f"/system-prompts/{other['id']}", json={"name": setup_system_prompt.name}
+    )
+    assert r.status_code == 409
+    assert client.get(f"/system-prompts/{other['id']}").json()["name"] == other["name"]

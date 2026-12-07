@@ -7,9 +7,11 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
 from app.schemas.credential import CredentialCompact
 from app.schemas.mcp_tool import MCPCatalogTool
+from app.schemas.partial_update import reject_explicit_nulls
 
 
 class MCPServerBase(BaseModel):
@@ -67,6 +69,13 @@ class MCPServerUpdate(BaseModel):
     tool_cache_ttl_seconds: int | None = Field(None, ge=30, le=86400)
     enabled: bool | None = None
     extended_info: dict[str, Any] | None = None
+
+    @model_validator(mode="after")
+    def _reject_explicit_nulls(self) -> MCPServerUpdate:
+        reject_explicit_nulls(
+            self, ("server_id", "name", "url", "enabled", "tool_cache_ttl_seconds")
+        )
+        return self
 
     @field_validator("server_id")
     @classmethod

@@ -6,8 +6,10 @@ from typing import List, Optional
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DBSession
 
+from app.exceptions.conflict_error import ConflictError
 from app.models.system_prompt import SystemPrompt, SystemPromptVersion
 
 
@@ -29,6 +31,16 @@ class SystemPromptRepository:
         """Fetch a system prompt by id."""
         return self.db.query(SystemPrompt).filter(SystemPrompt.id == prompt_id).first()
 
+    def _flush_unique_name(self, name: str) -> None:
+        """Flush in a savepoint so a concurrent duplicate becomes a 409, not a 500."""
+        try:
+            with self.db.begin_nested():
+                self.db.flush()
+        except IntegrityError as exc:
+            raise ConflictError(
+                f"System prompt with name {name!r} already exists"
+            ) from exc
+
     def create_prompt(
         self,
         name: str,
@@ -37,13 +49,13 @@ class SystemPromptRepository:
     ) -> SystemPrompt:
         """
         Create a new system prompt with an optional first version.
-        Raises ValueError if name already exists.
+        Raises ConflictError if name already exists.
         """
         if self.get_system_prompt_by_name(name) is not None:
-            raise ValueError(f"System prompt with name {name!r} already exists")
+            raise ConflictError(f"System prompt with name {name!r} already exists")
         prompt = SystemPrompt(name=name)
         self.db.add(prompt)
-        self.db.flush()
+        self._flush_unique_name(name)
         version = SystemPromptVersion(
             system_prompt_id=prompt.id,
             content=initial_content,
@@ -60,15 +72,15 @@ class SystemPromptRepository:
     def update_prompt_name(self, name: str, new_name: str) -> Optional[SystemPrompt]:
         """
         Rename a system prompt. Returns the updated prompt or None if not found.
-        Raises ValueError if new_name is already used by another prompt.
+        Raises ConflictError if new_name is already used by another prompt.
         """
         prompt = self.get_system_prompt_by_name(name)
         if prompt is None:
             return None
         if new_name != name and self.get_system_prompt_by_name(new_name) is not None:
-            raise ValueError(f"System prompt with name {new_name!r} already exists")
+            raise ConflictError(f"System prompt with name {new_name!r} already exists")
         setattr(prompt, "name", new_name)
-        self.db.flush()
+        self._flush_unique_name(new_name)
         self.db.refresh(prompt)
         return prompt
 
@@ -77,7 +89,7 @@ class SystemPromptRepository:
     ) -> Optional[SystemPrompt]:
         """
         Rename a system prompt by id. Returns the updated prompt or None if not found.
-        Raises ValueError if new_name is already used by another prompt.
+        Raises ConflictError if new_name is already used by another prompt.
         """
         prompt = self.get_system_prompt_by_id(prompt_id)
         if prompt is None:
@@ -86,9 +98,9 @@ class SystemPromptRepository:
             prompt.name != new_name
             and self.get_system_prompt_by_name(new_name) is not None
         ):
-            raise ValueError(f"System prompt with name {new_name!r} already exists")
+            raise ConflictError(f"System prompt with name {new_name!r} already exists")
         setattr(prompt, "name", new_name)
-        self.db.flush()
+        self._flush_unique_name(new_name)
         self.db.refresh(prompt)
         return prompt
 

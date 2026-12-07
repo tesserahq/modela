@@ -52,7 +52,7 @@ class UpdateMcpServerCommand:
             The updated MCP server, or None if not found.
 
         Raises:
-            ValueError: If new server_id already exists.
+            ConflictError: If new server_id already exists.
         """
         mcp_server = self.mcp_server_service.update_mcp_server(mcp_server_id, data)
         if mcp_server is not None:

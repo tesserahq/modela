@@ -6,7 +6,9 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+from app.schemas.partial_update import reject_explicit_nulls
 from app.schemas.user import UserCompact
 
 
@@ -90,6 +92,11 @@ class CredentialUpdate(BaseModel):
 
     name: str | None = Field(None, min_length=1, max_length=100)
     fields: dict[str, Any] | None = None
+
+    @model_validator(mode="after")
+    def _reject_explicit_nulls(self) -> CredentialUpdate:
+        reject_explicit_nulls(self, ("name", "fields"))
+        return self
 
 
 class CredentialRead(BaseModel):

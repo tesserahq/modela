@@ -262,3 +262,32 @@ def test_list_model_config_types(client: TestClient):
         assert "description" in item
         assert item["name"]
         assert item["description"]
+
+
+def test_update_model_config_null_on_required_field_returns_422(
+    client: TestClient, db: Session, existing_config
+):
+    # A rejected request rolls back the shared test session; commit the fixture
+    # (the test transaction still rolls it back) so the read-back can see it.
+    db.commit()
+    response = client.put(
+        f"/model-configs/{existing_config.id}", json={"name": None, "max_tokens": 64}
+    )
+
+    assert response.status_code == 422
+    assert "name cannot be null" in response.text
+    unchanged = client.get(f"/model-configs/{existing_config.id}").json()
+    assert unchanged["name"] == "Existing"
+    assert unchanged["max_tokens"] is None
+
+
+def test_update_model_config_null_clears_nullable_field(
+    client: TestClient, existing_config
+):
+    client.put(f"/model-configs/{existing_config.id}", json={"max_tokens": 64})
+    response = client.put(
+        f"/model-configs/{existing_config.id}", json={"max_tokens": None}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["max_tokens"] is None
