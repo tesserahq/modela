@@ -49,7 +49,7 @@ class CreateSystemPromptCommand:
             The created system prompt.
 
         Raises:
-            ValueError: If name already exists.
+            ConflictError: If name already exists.
         """
         prompt = self.system_prompt_repository.create_prompt(
             name=data.name,

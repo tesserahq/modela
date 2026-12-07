@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.exceptions.conflict_error import ConflictError
 from app.repositories.system_prompt_repository import SystemPromptRepository
 
 
@@ -152,9 +153,9 @@ def test_create_prompt(db, faker):
 
 
 def test_create_prompt_duplicate_name_raises(db, setup_system_prompt):
-    """create_prompt raises ValueError when name already exists."""
+    """create_prompt raises ConflictError when name already exists."""
     repo = SystemPromptRepository(db)
-    with pytest.raises(ValueError, match="already exists"):
+    with pytest.raises(ConflictError, match="already exists"):
         repo.create_prompt(setup_system_prompt.name, initial_content="x")
 
 

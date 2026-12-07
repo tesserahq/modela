@@ -404,7 +404,9 @@ def test_unexpected_failure_after_commit_is_logged_with_events(
     body = response.json()
     assert response.status_code == 500
     assert body["code"] == 500
-    assert "RuntimeError: post-commit failure" in body["message"]
+    assert body["message"] == "Internal server error"
+    assert "post-commit failure" not in response.text
+    assert "Traceback" not in response.text
     assert body["extensions"]["events"][0]["id"] == "evt-1"
     # A handled wrapper never reaches ServerErrorMiddleware, so the handler
     # must log the original error itself for it to reach error reporting.
