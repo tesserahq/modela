@@ -30,6 +30,7 @@ from app.services.mcp.event_collector import CompletionEventCollector
 from app.services.mcp.mcp_toolset import MCPToolset
 from app.services.mcp.tool_executor import MCPToolExecutor
 from app.services.tools.builtin_toolset import build_builtin_toolset
+from app.services.usage_limits import UsageLimitGuard
 
 logger = get_logger()
 
@@ -68,6 +69,7 @@ class CreateCompletionCommand:
             config.id, user_id=user_id
         )
 
+        await UsageLimitGuard(self._sessions).check(config, project_id)
         model = build_model(config, project_id, request_id, user_id=user_id)
 
         caller_system_prompts, messages, user_prompt = _split_messages(payload.messages)
@@ -139,6 +141,7 @@ class CreateCompletionCommand:
             config.id, user_id=user_id
         )
 
+        await UsageLimitGuard(self._sessions).check(config, project_id)
         model = build_model(config, project_id, request_id, user_id=user_id)
 
         caller_system_prompts, messages, user_prompt = _split_messages(payload.messages)

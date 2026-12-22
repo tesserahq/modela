@@ -17,6 +17,7 @@ Every metric is labeled by `slug` (the ModelConfig), `provider` and `model`.
 | `modela_tokens_total` | counter | `direction` | Tokens billed, `input` or `output` |
 | `modela_cost_usd_total` | counter | | Estimated cost in USD from published prices (`genai-prices`, the same estimate as `completion_requests`) |
 | `modela_provider_request_duration_seconds` | histogram | | Duration of one provider request, including a whole streamed response |
+| `modela_usage_limit_rejections_total` | counter | `limit_type`, `scope` | Calls refused before the provider because a [usage limit](../guides/usage-limits.md) is used up |
 
 A stream the caller abandons is not counted as a completion; the provider
 request it made still is.
@@ -30,6 +31,9 @@ sum by (slug) (increase(modela_cost_usd_total[1d]))
 # Share of structured completions that missed their schema
 sum by (slug) (rate(modela_completions_total{outcome="schema_failure"}[1h]))
   / sum by (slug) (rate(modela_completions_total[1h]))
+
+# Calls refused by a budget or quota in the last hour
+sum by (slug, limit_type, scope) (increase(modela_usage_limit_rejections_total[1h]))
 
 # p95 provider latency
 histogram_quantile(0.95, sum by (slug, le) (rate(modela_provider_request_duration_seconds_bucket[5m])))

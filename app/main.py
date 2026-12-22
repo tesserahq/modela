@@ -13,7 +13,6 @@ from tessera_sdk.server.dependencies.auth import get_current_user
 from tessera_sdk.server.health import get_livez_readyz_router
 
 from app.config import get_settings
-from app.db import db_manager
 from app.exceptions.handlers import register_exception_handlers
 from app.infra.logging_config import get_logger
 from app.models.user import User
@@ -105,6 +104,7 @@ def create_app(testing: bool = False, auth_middleware=None) -> FastAPI:
     from app.routers.summarize_router import router as summarize_router
     from app.routers.system_prompts_router import router as system_prompts_router
     from app.routers.tools_router import router as tools_router
+    from app.routers.usage_limits_router import router as usage_limits_router
 
     app.include_router(model_config_router)
     app.include_router(completion_request_router)
@@ -116,6 +116,7 @@ def create_app(testing: bool = False, auth_middleware=None) -> FastAPI:
     app.include_router(scan_router)
     app.include_router(analytics_router)
     app.include_router(providers_router)
+    app.include_router(usage_limits_router)
     app.include_router(knowledge_documents_router)
     app.include_router(tools_router)
 
