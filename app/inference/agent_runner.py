@@ -27,6 +27,7 @@ from app.exceptions.structured_output_validation_error import (
 )
 from app.inference.model import ModelaModel
 from app.infra.logging_config import get_logger
+from app.infra.metrics import CompletionOutcome, completion_outcome, record_completion
 from app.infra.telemetry import safe_instrument_span
 
 logger = get_logger()
@@ -114,6 +115,12 @@ class AgentRunner:
     def __init__(self, model: ModelaModel) -> None:
         self._model = model
 
+    def _record(self, outcome: CompletionOutcome) -> None:
+        # Only a ModelaModel knows its ModelConfig; a bare pydantic-ai model is not counted.
+        config = getattr(self._model, "modela_config", None)
+        if config is not None:
+            record_completion(config, outcome)
+
     async def run(
         self,
         user_prompt: str | list,
@@ -154,18 +161,23 @@ class AgentRunner:
         with safe_instrument_span(
             tracer, "inference.agent.run", attributes=span_attributes
         ):
+            structured = output_type is not None
             try:
                 result = await agent.run(user_prompt, **run_kwargs)
-            except ModelAPIError as e:
-                raise _classify_provider_error(e) from e
-            except UnexpectedModelBehavior as e:
-                if output_type is not None:
-                    raise StructuredOutputValidationError(
-                        "Provider response did not conform to the requested schema.",
-                        validation_errors=[{"message": str(e)}],
-                        raw_content=str(e),
-                    )
-                raise ProviderError(str(e)) from e
+            except Exception as e:
+                self._record(completion_outcome(e, structured=structured))
+                if isinstance(e, ModelAPIError):
+                    raise _classify_provider_error(e) from e
+                if isinstance(e, UnexpectedModelBehavior):
+                    if structured:
+                        raise StructuredOutputValidationError(
+                            "Provider response did not conform to the requested schema.",
+                            validation_errors=[{"message": str(e)}],
+                            raw_content=str(e),
+                        )
+                    raise ProviderError(str(e)) from e
+                raise
+            self._record(CompletionOutcome.SUCCESS)
 
         usage = result.usage
         return AgentResult(
@@ -242,7 +254,8 @@ class AgentRunner:
                             and event.delta.content_delta
                         ):
                             yield event.delta.content_delta
-            except Exception:
+            except Exception as e:
+                self._record(completion_outcome(e, structured=False))
                 # A tool may have committed a mutation immediately before a
                 # later model/provider failure. Give the transport one chance
                 # to send those events before propagating the original error.
@@ -255,5 +268,6 @@ class AgentRunner:
                 for item in items:
                     yield item
                 raise
+            self._record(CompletionOutcome.SUCCESS)
             for item in _terminal_event_items(drain_events, event_truncation):
                 yield item
