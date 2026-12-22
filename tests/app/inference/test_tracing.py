@@ -174,6 +174,10 @@ async def test_scan_command_emits_safe_scan_span(monkeypatch):
         patch("app.commands.scan.create_scan_command.schema_to_model"),
         patch("app.commands.scan.create_scan_command.build_model"),
         patch(
+            "app.commands.scan.create_scan_command.UsageLimitGuard.check",
+            new_callable=AsyncMock,
+        ),
+        patch(
             "app.commands.scan.create_scan_command.AgentRunner.run",
             new_callable=AsyncMock,
             return_value=agent_result,

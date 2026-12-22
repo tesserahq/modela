@@ -1,14 +1,27 @@
 import uuid
-from sqlalchemy import Column, ForeignKey, String, Integer, Numeric, Index
+
+from sqlalchemy import Column, ForeignKey, Index, Integer, Numeric, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
+
 from app.db import Base
 from app.models.mixins import TimestampMixin
 
 
 class CompletionRequest(Base, TimestampMixin):
     __tablename__ = "completion_requests"
-    __table_args__ = (Index("ix_completion_requests_project_id", "project_id"),)
+    __table_args__ = (
+        Index("ix_completion_requests_project_id", "project_id"),
+        # Usage sums for the limit check (app/services/usage_limits.py).
+        Index(
+            "ix_completion_requests_project_id_created_at", "project_id", "created_at"
+        ),
+        Index(
+            "ix_completion_requests_model_config_slug_created_at",
+            "model_config_slug",
+            "created_at",
+        ),
+    )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     request_id = Column(String(255), nullable=False, index=True)

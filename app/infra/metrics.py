@@ -139,3 +139,18 @@ def completion_outcome(error: BaseException, *, structured: bool) -> CompletionO
             else CompletionOutcome.PROVIDER_ERROR
         )
     return CompletionOutcome.ERROR
+
+
+_LIMIT_REJECTIONS = Counter(
+    "modela_usage_limit_rejections",
+    "Calls refused before reaching the provider because a usage limit is used up",
+    [*LABELS, "limit_type", "scope"],
+)
+
+
+def record_usage_limit_rejection(
+    config: ModelConfig, *, limit_type: str, scope: str
+) -> None:
+    _LIMIT_REJECTIONS.labels(
+        config.slug, config.provider, config.model, limit_type, scope
+    ).inc()

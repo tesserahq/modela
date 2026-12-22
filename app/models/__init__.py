@@ -9,6 +9,7 @@ from app.models.provider_model_catalog import (
     ProviderModelCatalogSnapshot,
 )
 from app.models.system_prompt import SystemPrompt, SystemPromptVersion
+from app.models.usage_limit import UsageLimit
 from app.models.user import User
 
 __all__ = [
@@ -22,5 +23,6 @@ __all__ = [
     "ProviderModelCatalogSnapshot",
     "SystemPrompt",
     "SystemPromptVersion",
+    "UsageLimit",
     "User",
 ]

@@ -11,6 +11,7 @@ from app.exceptions.resource_not_found_error import ResourceNotFoundError
 from app.inference import AgentRunner, build_model
 from app.repositories.model_config_repository import ModelConfigRepository
 from app.schemas.summarize import SummarizeResponse
+from app.services.usage_limits import UsageLimitGuard
 from app.utils.url_validation import validate_file_url
 
 logger = logging.getLogger(__name__)
@@ -84,6 +85,7 @@ class CreateSummarizeCommand:
             self._sessions,
             partial(self._resolve_config, model_slug=model_slug),
         )
+        await UsageLimitGuard(self._sessions).check(config, project_id)
         model = build_model(config, project_id, request_id, user_id=user_id)
 
         system_prompt_content = resolved_system_prompt or _DEFAULT_SYSTEM_PROMPT

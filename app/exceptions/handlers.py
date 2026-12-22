@@ -1,5 +1,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from math import ceil
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, status
@@ -13,8 +15,10 @@ from app.exceptions.resource_not_found_error import ResourceNotFoundError
 from app.exceptions.structured_output_validation_error import (
     StructuredOutputValidationError,
 )
+from app.exceptions.usage_limit_exceeded_error import UsageLimitExceededError
 from app.infra.logging_config import get_logger
 from app.schemas.completion import build_event_extensions
+from app.schemas.usage_limit import UsageLimitExceededResponse
 
 logger = get_logger()
 
@@ -68,6 +72,28 @@ def _structured_output_validation(
             "validation_errors": exc.validation_errors,
             "raw_content": exc.raw_content,
         },
+    )
+
+
+@_describes(UsageLimitExceededError)
+def _usage_limit_exceeded(exc: UsageLimitExceededError) -> _ErrorDescription:
+    body = UsageLimitExceededResponse(
+        detail=str(exc),
+        limit_type=exc.limit_type,
+        scope=exc.scope,
+        limit=exc.limit,
+        used=exc.used,
+        reset_at=exc.reset_at,
+    )
+    if exc.is_rate_limit:
+        retry_after = max(1, ceil((exc.reset_at - datetime.now(UTC)).total_seconds()))
+        return _ErrorDescription(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            body.model_dump(mode="json"),
+            {"Retry-After": str(retry_after)},
+        )
+    return _ErrorDescription(
+        status.HTTP_402_PAYMENT_REQUIRED, body.model_dump(mode="json")
     )
 
 

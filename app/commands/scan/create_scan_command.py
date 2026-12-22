@@ -11,10 +11,11 @@ from app.commands.load_model_config import load_model_config
 from app.db import SessionFactory
 from app.exceptions.invalid_parameter_error import InvalidParameterError
 from app.exceptions.resource_not_found_error import ResourceNotFoundError
-from app.infra.telemetry import safe_instrument_span
 from app.inference import AgentRunner, build_model
+from app.infra.telemetry import safe_instrument_span
 from app.repositories.model_config_repository import ModelConfigRepository
 from app.schemas.scan import ScanResponse
+from app.services.usage_limits import UsageLimitGuard
 from app.utils.url_validation import validate_file_url
 
 logger = logging.getLogger(__name__)
@@ -72,6 +73,7 @@ class CreateScanCommand:
                 )
 
             output_type = schema_to_model(config.output_schema)
+            await UsageLimitGuard(self._sessions).check(config, project_id)
             model = build_model(config, project_id, request_id, user_id=user_id)
 
             system_prompt_content = resolved_system_prompt or _DEFAULT_SYSTEM_PROMPT
