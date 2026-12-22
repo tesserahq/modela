@@ -1,10 +1,11 @@
 import asyncio
 import time
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import AsyncIterator, Optional
 from uuid import UUID
 
 from opentelemetry import trace
+from pydantic_ai.exceptions import ModelAPIError
 from pydantic_ai.messages import ModelMessage, ModelResponse
 from pydantic_ai.models import Model, ModelRequestParameters, StreamedResponse
 from pydantic_ai.settings import ModelSettings
@@ -13,6 +14,7 @@ from app.inference.adapters.parameter_validation import (
     clamp_model_config_parameter,
     resolve_provider_settings,
 )
+from app.infra.metrics import record_provider_error, record_provider_request
 from app.infra.telemetry import safe_instrument_span
 from app.models.model_config import ModelConfig
 from app.tasks.log_completion_usage import log_completion_usage
@@ -32,7 +34,7 @@ class ModelaModel(Model):
         project_id: str,
         request_id: str,
         *,
-        user_id: Optional[UUID] = None,
+        user_id: UUID | None = None,
     ) -> None:
         super().__init__()
         self._inner = inner
@@ -41,6 +43,11 @@ class ModelaModel(Model):
         self._request_id = request_id
         self._user_id = user_id
         self._request_attempt = 0
+
+    @property
+    def modela_config(self) -> ModelConfig:
+        """The ModelConfig this model applies."""
+        return self._model_config
 
     def _next_request_attempt(self) -> int:
         self._request_attempt += 1
@@ -102,10 +109,15 @@ class ModelaModel(Model):
             attributes=self._span_attributes(attempt, streamed=False),
         ) as span:
             start = time.monotonic()
-            response = await self._inner.request(
-                messages, effective_settings, model_request_parameters
-            )
-            latency_ms = int((time.monotonic() - start) * 1000)
+            try:
+                response = await self._inner.request(
+                    messages, effective_settings, model_request_parameters
+                )
+            except ModelAPIError as error:
+                record_provider_error(self._model_config, error)
+                raise
+            seconds = time.monotonic() - start
+            latency_ms = int(seconds * 1000)
             span.set_attribute(
                 "gen_ai.usage.input_tokens", response.usage.input_tokens or 0
             )
@@ -114,6 +126,12 @@ class ModelaModel(Model):
             )
             span.set_attribute("modela.provider.latency_ms", latency_ms)
 
+        record_provider_request(
+            self._model_config,
+            input_tokens=response.usage.input_tokens or 0,
+            output_tokens=response.usage.output_tokens or 0,
+            seconds=seconds,
+        )
         await self._enqueue_usage(
             input_tokens=response.usage.input_tokens or 0,
             output_tokens=response.usage.output_tokens or 0,
@@ -138,18 +156,29 @@ class ModelaModel(Model):
             attributes=self._span_attributes(attempt, streamed=True),
         ) as span:
             start = time.monotonic()
-            async with self._inner.request_stream(
-                messages,
-                effective_settings,
-                model_request_parameters,
-                run_context,
-            ) as stream:
-                yield stream
-            latency_ms = int((time.monotonic() - start) * 1000)
+            try:
+                async with self._inner.request_stream(
+                    messages,
+                    effective_settings,
+                    model_request_parameters,
+                    run_context,
+                ) as stream:
+                    yield stream
+            except ModelAPIError as error:
+                record_provider_error(self._model_config, error)
+                raise
+            seconds = time.monotonic() - start
+            latency_ms = int(seconds * 1000)
             usage = stream.usage
             span.set_attribute("gen_ai.usage.input_tokens", usage.input_tokens or 0)
             span.set_attribute("gen_ai.usage.output_tokens", usage.output_tokens or 0)
             span.set_attribute("modela.provider.latency_ms", latency_ms)
+        record_provider_request(
+            self._model_config,
+            input_tokens=usage.input_tokens or 0,
+            output_tokens=usage.output_tokens or 0,
+            seconds=seconds,
+        )
         await self._enqueue_usage(
             input_tokens=usage.input_tokens or 0,
             output_tokens=usage.output_tokens or 0,
