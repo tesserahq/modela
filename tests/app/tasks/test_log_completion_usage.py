@@ -74,3 +74,28 @@ def test_created_by_id_null_when_omitted(db: Session):
 
     record = _get_by_request_id(db, request_id)
     assert record.created_by_id is None
+
+
+def test_attribution_is_stored(db: Session):
+    request_id = _run_task(
+        db,
+        finish_reason="length",
+        job="family-ideas",
+        prompt_version="p4.v1",
+        account_hash="a" * 64,
+    )
+
+    record = _get_by_request_id(db, request_id)
+    assert record.finish_reason == "length"
+    assert record.job == "family-ideas"
+    assert record.prompt_version == "p4.v1"
+    assert record.account_hash == "a" * 64
+
+
+def test_a_call_queued_by_the_previous_release_is_still_logged(db: Session):
+    request_id = _run_task(db)
+
+    record = _get_by_request_id(db, request_id)
+    assert record.job is None
+    assert record.prompt_version is None
+    assert record.account_hash is None

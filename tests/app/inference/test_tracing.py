@@ -168,7 +168,7 @@ async def test_scan_command_emits_safe_scan_span(monkeypatch):
     with (
         patch(
             "app.commands.scan.create_scan_command.load_model_config",
-            return_value=(config, None),
+            return_value=(config, None, None),
         ),
         patch("app.commands.scan.create_scan_command.validate_file_url"),
         patch("app.commands.scan.create_scan_command.schema_to_model"),

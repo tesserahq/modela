@@ -33,7 +33,12 @@ class CompletionRequest(Base, TimestampMixin):
     output_tokens = Column(Integer, nullable=True)
     latency_ms = Column(Integer, nullable=True)
     cost_estimate_usd = Column(Numeric(12, 8), nullable=False, default=0)
+    # Why the provider stopped: `length` means the output was cut short.
     finish_reason = Column(String(50), nullable=True)
+    # Attribution the caller sends (app/inference/attribution.py).
+    job = Column(String(100), nullable=True)
+    prompt_version = Column(String(100), nullable=True)
+    account_hash = Column(String(64), nullable=True)
     created_by_id = Column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),

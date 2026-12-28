@@ -10,7 +10,9 @@ from app.auth.rbac import build_rbac_dependencies, infer_project
 from app.commands.completions.create_completion_command import CreateCompletionCommand
 from app.db import ShortSessions
 from app.inference import StreamedExtension
+from app.inference.attribution import CallAttribution
 from app.infra.logging_config import get_logger
+from app.routers.utils.dependencies import get_call_attribution
 from app.schemas.completion import CompletionCreate, CompletionResponse
 
 router = APIRouter(tags=["completions"])
@@ -35,6 +37,7 @@ async def create_completion(
     sessions: ShortSessions,
     project_id: str = Depends(infer_project),
     current_user=Depends(get_current_user),
+    attribution: CallAttribution = Depends(get_call_attribution),
 ):
     request_id = str(uuid.uuid4())
 
@@ -44,7 +47,11 @@ async def create_completion(
         )
         command = CreateCompletionCommand(sessions)
         config_slug, delta_gen = await command.stream_execute(
-            payload, project_id, request_id, user_id=current_user.id
+            payload,
+            project_id,
+            request_id,
+            user_id=current_user.id,
+            attribution=attribution,
         )
         completion_id = f"chatcmpl-{uuid.uuid4().hex}"
         created_ts = int(time.time())
@@ -109,7 +116,11 @@ async def create_completion(
     )
     command = CreateCompletionCommand(sessions)
     result = await command.execute(
-        payload, project_id, request_id, user_id=current_user.id
+        payload,
+        project_id,
+        request_id,
+        user_id=current_user.id,
+        attribution=attribution,
     )
     response.headers["X-Modela-Config-Slug"] = result.model
     response.headers["X-Modela-Request-Id"] = request_id

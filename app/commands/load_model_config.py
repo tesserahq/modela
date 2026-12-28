@@ -17,8 +17,8 @@ from app.repositories.system_prompt_repository import SystemPromptRepository
 def load_model_config(
     sessions: SessionFactory,
     resolve: Callable[[ModelConfigRepository], ModelConfig],
-) -> tuple[ModelConfig, str | None]:
-    """Return the config ``resolve`` picks and its current system prompt.
+) -> tuple[ModelConfig, str | None, str | None]:
+    """Return the config ``resolve`` picks, its current system prompt and that prompt's version.
 
     The config is detached before the session commits, so its columns stay
     loaded after the session closes. It has no relationships loaded: callers
@@ -26,10 +26,12 @@ def load_model_config(
     """
     with sessions() as db:
         config = resolve(ModelConfigRepository(db))
-        system_prompt = None
+        system_prompt = prompt_version = None
         if config.system_prompt_id is not None:
-            system_prompt = SystemPromptRepository(db).get_current_content_by_id(
+            current = SystemPromptRepository(db).get_current_by_id(
                 config.system_prompt_id
             )
+            if current is not None:
+                system_prompt, prompt_version = current
         db.expunge(config)
-    return config, system_prompt
+    return config, system_prompt, prompt_version

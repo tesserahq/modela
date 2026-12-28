@@ -16,7 +16,16 @@ router = APIRouter(prefix="/analytics", tags=["analytics"])
 RBAC_RESOURCE = "completion_request"
 _rbac = build_rbac_dependencies(resource=RBAC_RESOURCE, domain_resolver=infer_domain)
 
-GroupByDimension = Literal["user", "provider", "model", "project_id"]
+GroupByDimension = Literal[
+    "user",
+    "provider",
+    "model",
+    "project_id",
+    "model_config_slug",
+    "job",
+    "prompt_version",
+    "account_hash",
+]
 
 
 @router.get(
@@ -33,6 +42,8 @@ def get_cost_summary(
     provider: Optional[str] = Query(default=None),
     model: Optional[str] = Query(default=None),
     created_by_id: Optional[UUID] = Query(default=None),
+    model_config_slug: Optional[str] = Query(default=None),
+    job: Optional[str] = Query(default=None),
     limit: int = Query(default=10, ge=1, le=100),
 ):
     query = CompletionRequestRepository(db).cost_summary_query(
@@ -43,6 +54,8 @@ def get_cost_summary(
         provider=provider,
         model=model,
         created_by_id=created_by_id,
+        model_config_slug=model_config_slug,
+        job=job,
         limit=limit,
     )
     rows = db.execute(query).all()

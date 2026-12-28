@@ -6,6 +6,7 @@ from app.commands.load_model_config import load_model_config
 from app.repositories.mcp_server_repository import MCPServerRepository
 from app.repositories.mcp_tool_catalog_repository import MCPToolCatalogRepository
 from app.repositories.model_config_repository import ModelConfigRepository
+from app.repositories.system_prompt_repository import SystemPromptRepository
 from app.schemas.mcp_server import MCPServerCreate
 
 
@@ -24,7 +25,7 @@ def _make_config(db):
 def test_config_is_readable_after_the_session_closes(db, short_sessions):
     slug = _make_config(db).slug
 
-    config, system_prompt = load_model_config(
+    config, system_prompt, prompt_version = load_model_config(
         short_sessions, lambda repo: repo.get_by_slug(slug)
     )
 
@@ -33,6 +34,23 @@ def test_config_is_readable_after_the_session_closes(db, short_sessions):
     assert (config.slug, config.provider, config.model) == (slug, "openai", "gpt-4o")
     assert config.temperature == 0.2
     assert system_prompt is None
+    assert prompt_version is None
+
+
+def test_the_current_prompt_version_is_named(db, short_sessions):
+    prompts = SystemPromptRepository(db)
+    prompt = prompts.create_prompt(name="load-prompt", initial_content="First")
+    prompts.create_version(prompt.id, "Second")
+    config = _make_config(db)
+    config.system_prompt_id = prompt.id
+    db.commit()
+
+    _, system_prompt, prompt_version = load_model_config(
+        short_sessions, lambda repo: repo.get_by_slug(config.slug)
+    )
+
+    assert system_prompt == "Second"
+    assert prompt_version == "load-prompt@2"
 
 
 def test_mcp_servers_are_readable_after_the_session_closes(db, short_sessions):

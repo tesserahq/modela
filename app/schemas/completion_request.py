@@ -18,6 +18,9 @@ class CompletionRequestCreate(BaseModel):
     latency_ms: Optional[int] = None
     cost_estimate_usd: Decimal = Decimal("0")
     finish_reason: Optional[str] = None
+    job: Optional[str] = None
+    prompt_version: Optional[str] = None
+    account_hash: Optional[str] = None
     created_by_id: Optional[UUID] = None
 
 
@@ -33,6 +36,9 @@ class CompletionRequestResponse(BaseModel):
     latency_ms: Optional[int] = None
     cost_estimate_usd: Decimal
     finish_reason: Optional[str] = None
+    job: Optional[str] = None
+    prompt_version: Optional[str] = None
+    account_hash: Optional[str] = None
     created_by_id: Optional[UUID] = None
     created_by: UserCompact | None = None
     created_at: datetime
