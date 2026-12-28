@@ -4,7 +4,7 @@ When a consumer calls `POST /chat/completions`, Modela logs token counts, cost, 
 
 ## Solution
 
-Persist the request's input messages and the model's response text on each `completion_requests` row, using the same asynchronous logging pipeline that already records token usage and cost. No new endpoints or API-facing behavior change — this is purely an internal logging enhancement. `messages` and `response` are stored as plain (unencrypted) columns, nullable so existing rows are unaffected. This PRD covers the `/chat/completions` endpoint only, for both non-streaming and streaming (`stream=true`) requests; the summarize endpoint is explicitly out of scope.
+Persist the request's input messages and the model's response text on each `completion_requests` row whose ModelConfig allows it (`log_content`), using the same asynchronous logging pipeline that already records token usage and cost. No new endpoints or API-facing behavior change — this is purely an internal logging enhancement. `messages` and `response` are stored as plain (unencrypted) columns, nullable so existing rows are unaffected. This PRD covers the `/chat/completions` endpoint only, for both non-streaming and streaming (`stream=true`) requests; the summarize endpoint is explicitly out of scope.
 
 ## User Stories
 
@@ -19,6 +19,7 @@ Persist the request's input messages and the model's response text on each `comp
 
 ## Implementation Decisions
 
+- **Opt-in per ModelConfig (#161):** content is stored only for calls whose ModelConfig has `log_content` on. It is off by default and stays off for Linden's ModelConfigs, whose calls are memoryless (linden-api SDD 0021). The check happens in `ModelaModel`, before `log_completion_usage.delay()`: with it off, neither `messages` nor `response_text` is passed, so content never reaches the Celery broker either. Token, cost and latency logging don't change. Tests must cover the setting off, for streaming and non-streaming calls.
 - **Schema:** Add two nullable columns to `CompletionRequest`: `messages` (JSONB — array of `{role, content}` objects) and `response` (TEXT — the model's response text). Both default to `NULL`. Generated via `alembic revision --autogenerate`; no backfill for historical rows.
 - **Data protection:** Stored as plain columns, no encryption, consistent with the rest of `completion_requests`. Not run through a redaction or PII-scrubbing step. Flagged as a follow-up conversation for whoever owns audit/compliance requirements, not solved in this PRD.
 - **Capture source:** The `messages` column stores the raw `payload.messages` submitted by the API consumer (the OpenAI-style request body), not pydantic-ai's internal `ModelMessage` history (which would include system prompt and tool-call scaffolding).

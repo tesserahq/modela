@@ -20,7 +20,8 @@ system prompt as `<name>@<version number>`. A ModelConfig without a system
 prompt records nothing.
 
 These values never become Prometheus labels, and prompts and responses are not
-stored.
+stored. If content logging is ever built (PRD 0017), it applies only to
+ModelConfigs with `log_content` on, which is off by default.
 
 ## Finish reason
 
