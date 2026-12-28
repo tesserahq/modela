@@ -57,6 +57,13 @@ class ModelConfigBase(BaseModel):
     max_tool_rounds: int | None = Field(None, ge=1, le=50)
     enabled_tools: list[str] | None = None
     expose_events: bool = False
+    log_content: bool = Field(
+        False,
+        description=(
+            "Allow prompts and responses of this ModelConfig's calls to be "
+            "stored. Off by default; usage and cost are recorded either way."
+        ),
+    )
 
 
 class ModelConfigCreate(ModelConfigBase):
@@ -79,6 +86,7 @@ class ModelConfigUpdate(BaseModel):
     max_tool_rounds: int | None = Field(None, ge=1, le=50)
     enabled_tools: list[str] | None = None
     expose_events: bool | None = None
+    log_content: bool | None = None
 
     @model_validator(mode="after")
     def _reject_explicit_nulls(self) -> "ModelConfigUpdate":
@@ -92,6 +100,7 @@ class ModelConfigUpdate(BaseModel):
                 "config_type",
                 "is_default",
                 "expose_events",
+                "log_content",
             ),
         )
         return self

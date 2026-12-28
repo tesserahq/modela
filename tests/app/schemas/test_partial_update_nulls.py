@@ -15,6 +15,7 @@ NON_NULLABLE = [
     (ModelConfigUpdate, "config_type"),
     (ModelConfigUpdate, "is_default"),
     (ModelConfigUpdate, "expose_events"),
+    (ModelConfigUpdate, "log_content"),
     (MCPServerUpdate, "server_id"),
     (MCPServerUpdate, "name"),
     (MCPServerUpdate, "url"),
