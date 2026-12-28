@@ -4,7 +4,7 @@ from typing import Any, ClassVar
 
 import httpx
 from opentelemetry import trace
-from pydantic_ai import Agent
+from pydantic_ai import Agent, ToolOutput
 from pydantic_ai.exceptions import (
     ModelAPIError,
     ModelHTTPError,
@@ -26,6 +26,7 @@ from app.exceptions.structured_output_validation_error import (
     StructuredOutputValidationError,
 )
 from app.inference.model import ModelaModel
+from app.inference.output_rejection import log_rejected_output, retry_from
 from app.infra.logging_config import get_logger
 from app.infra.metrics import CompletionOutcome, completion_outcome, record_completion
 from app.infra.telemetry import safe_instrument_span
@@ -121,6 +122,17 @@ class AgentRunner:
         if config is not None:
             record_completion(config, outcome)
 
+    def _output_spec(self, output_type: type) -> type | ToolOutput:
+        """Ask for the provider's strict mode when the ModelConfig opts in.
+
+        Otherwise the type is passed as is, and pydantic-ai decides: OpenAI
+        gets strict mode when every field is required, Anthropic never does.
+        """
+        config = getattr(self._model, "modela_config", None)
+        if getattr(config, "strict_output", False) is True:
+            return ToolOutput(output_type, strict=True)
+        return output_type
+
     async def run(
         self,
         user_prompt: str | list,
@@ -132,7 +144,9 @@ class AgentRunner:
         max_result_retries: int | None = None,
     ) -> AgentResult:
         if output_type is not None:
-            agent: Agent = Agent(model=self._model, output_type=output_type)
+            agent: Agent = Agent(
+                model=self._model, output_type=self._output_spec(output_type)
+            )
         else:
             agent = Agent(model=self._model)
 
@@ -170,6 +184,11 @@ class AgentRunner:
                     raise _classify_provider_error(e) from e
                 if isinstance(e, UnexpectedModelBehavior):
                     if structured:
+                        # The last rejected answer has no retry to report it.
+                        retry = retry_from(e)
+                        config = getattr(self._model, "modela_config", None)
+                        if retry is not None and config is not None:
+                            log_rejected_output(config.slug, retry, final=True)
                         raise StructuredOutputValidationError(
                             "Provider response did not conform to the requested schema.",
                             validation_errors=[{"message": str(e)}],

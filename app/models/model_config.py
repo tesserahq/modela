@@ -76,6 +76,12 @@ class ModelConfig(Base, TimestampMixin, SoftDeleteMixin):
     # 0017 must check this before any content leaves the request. Linden's
     # configs stay off: its calls are memoryless.
     log_content = Column(Boolean, nullable=False, default=False, server_default="false")
+    # Opt-in for the provider's strict mode on `output_schema`. Off by default:
+    # providers refuse schemas over their complexity limits, and some configs
+    # (the scans) are over Anthropic's.
+    strict_output = Column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
 
     system_prompt = relationship(
         "SystemPrompt",

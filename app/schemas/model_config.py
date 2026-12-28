@@ -64,6 +64,14 @@ class ModelConfigBase(BaseModel):
             "stored. Off by default; usage and cost are recorded either way."
         ),
     )
+    strict_output: bool = Field(
+        False,
+        description=(
+            "Send `output_schema` in the provider's strict mode, so answers "
+            "follow it. Off by default: the provider refuses the request when "
+            "the schema is over its complexity limits."
+        ),
+    )
 
 
 class ModelConfigCreate(ModelConfigBase):
@@ -87,6 +95,7 @@ class ModelConfigUpdate(BaseModel):
     enabled_tools: list[str] | None = None
     expose_events: bool | None = None
     log_content: bool | None = None
+    strict_output: bool | None = None
 
     @model_validator(mode="after")
     def _reject_explicit_nulls(self) -> "ModelConfigUpdate":
@@ -101,6 +110,7 @@ class ModelConfigUpdate(BaseModel):
                 "is_default",
                 "expose_events",
                 "log_content",
+                "strict_output",
             ),
         )
         return self
