@@ -148,7 +148,7 @@ class AgentRunner:
         if toolsets:
             run_kwargs["toolsets"] = toolsets
         if max_result_retries is not None:
-            run_kwargs["output_retries"] = max_result_retries
+            run_kwargs["retries"] = {"output": max_result_retries}
 
         span_attributes: dict[str, object] = {
             "modela.inference.structured_output": output_type is not None,
@@ -224,7 +224,7 @@ class AgentRunner:
         if toolsets:
             run_kwargs["toolsets"] = toolsets
         if max_result_retries is not None:
-            run_kwargs["output_retries"] = max_result_retries
+            run_kwargs["retries"] = {"output": max_result_retries}
 
         span_attributes: dict[str, object] = {
             "modela.inference.structured_output": False,
