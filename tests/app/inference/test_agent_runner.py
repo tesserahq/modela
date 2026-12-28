@@ -77,8 +77,7 @@ class TestAgentRunnerRun:
             await runner.run("hello", max_result_retries=3)
 
         _, kwargs = agent.run.call_args
-        assert kwargs.get("output_retries") == 3
-        assert "retries" not in kwargs
+        assert kwargs.get("retries") == {"output": 3}
 
     @pytest.mark.asyncio
     async def test_run_omits_retries_when_none(self, runner):
@@ -87,7 +86,6 @@ class TestAgentRunnerRun:
             await runner.run("hello")
 
         _, kwargs = agent.run.call_args
-        assert "output_retries" not in kwargs
         assert "retries" not in kwargs
 
     @pytest.mark.asyncio
@@ -375,8 +373,7 @@ class TestAgentRunnerRunStream:
             chunks = [c async for c in runner.run_stream("hello", max_result_retries=5)]
 
         _, kwargs = agent.run_stream_events.call_args
-        assert kwargs.get("output_retries") == 5
-        assert "retries" not in kwargs
+        assert kwargs.get("retries") == {"output": 5}
         assert chunks == ["chunk"]
 
     @pytest.mark.asyncio
@@ -387,7 +384,6 @@ class TestAgentRunnerRunStream:
             [c async for c in runner.run_stream("hello")]
 
         _, kwargs = agent.run_stream_events.call_args
-        assert "output_retries" not in kwargs
         assert "retries" not in kwargs
 
 

@@ -16,6 +16,7 @@ from app.inference.adapters.parameter_validation import (
     resolve_provider_settings,
 )
 from app.inference.attribution import CallAttribution
+from app.inference.output_rejection import log_rejected_output, output_retries
 from app.infra.metrics import record_provider_error, record_provider_request
 from app.infra.telemetry import safe_instrument_span
 from app.models.model_config import ModelConfig
@@ -117,6 +118,8 @@ class ModelaModel(Model):
         model_settings: ModelSettings | None,
         model_request_parameters: ModelRequestParameters,
     ) -> ModelResponse:
+        for retry in output_retries(messages, model_request_parameters):
+            log_rejected_output(self._model_config.slug, retry)
         effective_settings = _apply_config_params(self._model_config, model_settings)
         attempt = self._next_request_attempt()
         with safe_instrument_span(
