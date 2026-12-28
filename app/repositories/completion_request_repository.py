@@ -39,6 +39,10 @@ class CompletionRequestRepository:
         "provider": CompletionRequest.provider,
         "model": CompletionRequest.model,
         "project_id": CompletionRequest.project_id,
+        "model_config_slug": CompletionRequest.model_config_slug,
+        "job": CompletionRequest.job,
+        "prompt_version": CompletionRequest.prompt_version,
+        "account_hash": CompletionRequest.account_hash,
     }
 
     def cost_summary_query(
@@ -50,6 +54,8 @@ class CompletionRequestRepository:
         provider: Optional[str] = None,
         model: Optional[str] = None,
         created_by_id: Optional[UUID] = None,
+        model_config_slug: Optional[str] = None,
+        job: Optional[str] = None,
         limit: int = 10,
     ) -> Select:
         group_col = self._GROUP_BY_COLUMNS[group_by]
@@ -80,5 +86,11 @@ class CompletionRequestRepository:
             query = query.filter(CompletionRequest.model == model)
         if created_by_id is not None:
             query = query.filter(CompletionRequest.created_by_id == created_by_id)
+        if model_config_slug is not None:
+            query = query.filter(
+                CompletionRequest.model_config_slug == model_config_slug
+            )
+        if job is not None:
+            query = query.filter(CompletionRequest.job == job)
 
         return query.group_by(group_col).order_by(total.desc()).limit(limit)

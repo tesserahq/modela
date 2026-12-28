@@ -33,7 +33,7 @@ def _expected_usage_kwargs():
         "model": "gpt-4o",
         "input_tokens": 17,
         "output_tokens": 5,
-        "finish_reason": None,
+        "finish_reason": "length",
         "created_by_id": None,
     }
 
@@ -54,6 +54,7 @@ async def test_request_enqueues_usage_off_event_loop_thread():
     response = MagicMock()
     response.usage.input_tokens = 17
     response.usage.output_tokens = 5
+    response.finish_reason = "length"
     inner.request = AsyncMock(return_value=response)
     loop_thread = threading.current_thread()
     published = []
@@ -71,7 +72,10 @@ async def test_request_enqueues_usage_off_event_loop_thread():
 @pytest.mark.asyncio
 async def test_request_stream_enqueues_usage_off_event_loop_thread():
     inner = MagicMock()
-    stream = SimpleNamespace(usage=SimpleNamespace(input_tokens=17, output_tokens=5))
+    stream = SimpleNamespace(
+        usage=SimpleNamespace(input_tokens=17, output_tokens=5),
+        finish_reason="length",
+    )
 
     @asynccontextmanager
     async def request_stream(*args, **kwargs):

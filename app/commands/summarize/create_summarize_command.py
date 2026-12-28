@@ -9,6 +9,7 @@ from app.commands.load_model_config import load_model_config
 from app.db import SessionFactory
 from app.exceptions.resource_not_found_error import ResourceNotFoundError
 from app.inference import AgentRunner, build_model
+from app.inference.attribution import CallAttribution
 from app.repositories.model_config_repository import ModelConfigRepository
 from app.schemas.summarize import SummarizeResponse
 from app.services.usage_limits import UsageLimitGuard
@@ -40,6 +41,7 @@ class CreateSummarizeCommand:
         request_id: str,
         *,
         user_id: UUID,
+        attribution: CallAttribution | None = None,
     ) -> SummarizeResponse:
         return await self._execute(
             user_prompt=content,
@@ -47,6 +49,7 @@ class CreateSummarizeCommand:
             project_id=project_id,
             request_id=request_id,
             user_id=user_id,
+            attribution=attribution,
         )
 
     async def execute_file(
@@ -58,6 +61,7 @@ class CreateSummarizeCommand:
         request_id: str,
         *,
         user_id: UUID,
+        attribution: CallAttribution | None = None,
     ) -> SummarizeResponse:
         validate_file_url(file_url)
         return await self._execute(
@@ -69,6 +73,7 @@ class CreateSummarizeCommand:
             project_id=project_id,
             request_id=request_id,
             user_id=user_id,
+            attribution=attribution,
         )
 
     async def _execute(
@@ -79,14 +84,23 @@ class CreateSummarizeCommand:
         request_id: str,
         *,
         user_id: UUID,
+        attribution: CallAttribution | None = None,
     ) -> SummarizeResponse:
-        config, resolved_system_prompt = await run_in_threadpool(
+        config, resolved_system_prompt, prompt_version = await run_in_threadpool(
             load_model_config,
             self._sessions,
             partial(self._resolve_config, model_slug=model_slug),
         )
         await UsageLimitGuard(self._sessions).check(config, project_id)
-        model = build_model(config, project_id, request_id, user_id=user_id)
+        model = build_model(
+            config,
+            project_id,
+            request_id,
+            user_id=user_id,
+            attribution=(attribution or CallAttribution()).with_config_prompt(
+                prompt_version
+            ),
+        )
 
         system_prompt_content = resolved_system_prompt or _DEFAULT_SYSTEM_PROMPT
 

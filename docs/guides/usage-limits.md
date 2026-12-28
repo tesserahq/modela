@@ -28,7 +28,8 @@ A call must pass both its project's limits and its ModelConfig's. The check
 runs once per call, before the first provider request: a call already running
 finishes, even if its tool rounds or output retries go over a limit.
 
-Tokens and cost come from the usage log (`completion_requests`), which a
+Tokens and cost come from the usage log (`completion_requests`, see
+[usage attribution](usage-attribution.md)), which a
 Celery task writes just after each provider request, so concurrent calls can
 overshoot a limit by the calls already in flight. If Redis is unavailable, the
 rate limit is skipped and logged; quotas and budgets still apply.

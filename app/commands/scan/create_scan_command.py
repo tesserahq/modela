@@ -12,6 +12,7 @@ from app.db import SessionFactory
 from app.exceptions.invalid_parameter_error import InvalidParameterError
 from app.exceptions.resource_not_found_error import ResourceNotFoundError
 from app.inference import AgentRunner, build_model
+from app.inference.attribution import CallAttribution
 from app.infra.telemetry import safe_instrument_span
 from app.repositories.model_config_repository import ModelConfigRepository
 from app.schemas.scan import ScanResponse
@@ -49,13 +50,14 @@ class CreateScanCommand:
         request_id: str,
         *,
         user_id: UUID,
+        attribution: CallAttribution | None = None,
     ) -> ScanResponse:
         with safe_instrument_span(
             tracer,
             "scan.file",
             attributes={"scan.mime_type": mime_type},
         ) as span:
-            config, resolved_system_prompt = await run_in_threadpool(
+            config, resolved_system_prompt, prompt_version = await run_in_threadpool(
                 load_model_config,
                 self._sessions,
                 partial(self._resolve_config, model_slug=model_slug),
@@ -74,7 +76,15 @@ class CreateScanCommand:
 
             output_type = schema_to_model(config.output_schema)
             await UsageLimitGuard(self._sessions).check(config, project_id)
-            model = build_model(config, project_id, request_id, user_id=user_id)
+            model = build_model(
+                config,
+                project_id,
+                request_id,
+                user_id=user_id,
+                attribution=(attribution or CallAttribution()).with_config_prompt(
+                    prompt_version
+                ),
+            )
 
             system_prompt_content = resolved_system_prompt or _DEFAULT_SYSTEM_PROMPT
 

@@ -2,6 +2,7 @@ import asyncio
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from uuid import UUID
 
 from opentelemetry import trace
@@ -14,6 +15,7 @@ from app.inference.adapters.parameter_validation import (
     clamp_model_config_parameter,
     resolve_provider_settings,
 )
+from app.inference.attribution import CallAttribution
 from app.infra.metrics import record_provider_error, record_provider_request
 from app.infra.telemetry import safe_instrument_span
 from app.models.model_config import ModelConfig
@@ -35,6 +37,7 @@ class ModelaModel(Model):
         request_id: str,
         *,
         user_id: UUID | None = None,
+        attribution: CallAttribution | None = None,
     ) -> None:
         super().__init__()
         self._inner = inner
@@ -42,6 +45,7 @@ class ModelaModel(Model):
         self._project_id = project_id
         self._request_id = request_id
         self._user_id = user_id
+        self._attribution = attribution or CallAttribution()
         self._request_attempt = 0
 
     @property
@@ -64,7 +68,12 @@ class ModelaModel(Model):
         }
 
     async def _enqueue_usage(
-        self, *, input_tokens: int, output_tokens: int, latency_ms: int
+        self,
+        *,
+        input_tokens: int,
+        output_tokens: int,
+        latency_ms: int,
+        finish_reason: str | None,
     ) -> None:
         usage_kwargs = {
             "request_id": self._request_id,
@@ -74,9 +83,16 @@ class ModelaModel(Model):
             "model": self._model_config.model,
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
-            "finish_reason": None,
+            "finish_reason": finish_reason,
             "latency_ms": latency_ms,
             "created_by_id": str(self._user_id) if self._user_id else None,
+        }
+        # Only what is set: a worker still on the previous release refuses
+        # arguments it doesn't know, and the usage row would be lost.
+        usage_kwargs |= {
+            name: value
+            for name, value in asdict(self._attribution).items()
+            if value is not None
         }
         await asyncio.to_thread(log_completion_usage.delay, **usage_kwargs)
 
@@ -136,6 +152,7 @@ class ModelaModel(Model):
             input_tokens=response.usage.input_tokens or 0,
             output_tokens=response.usage.output_tokens or 0,
             latency_ms=latency_ms,
+            finish_reason=response.finish_reason,
         )
 
         return response
@@ -183,6 +200,7 @@ class ModelaModel(Model):
             input_tokens=usage.input_tokens or 0,
             output_tokens=usage.output_tokens or 0,
             latency_ms=latency_ms,
+            finish_reason=stream.finish_reason,
         )
 
 

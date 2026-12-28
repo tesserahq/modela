@@ -442,3 +442,45 @@ def test_costs_empty_when_no_records(client: TestClient):
     resp = client.get("/analytics/costs", params={"group_by": "provider"})
     assert resp.status_code == 200
     assert resp.json() == []
+
+
+# ---------------------------------------------------------------------------
+# attribution: slug, job, prompt version, account
+# ---------------------------------------------------------------------------
+
+
+def test_a_jobs_calls_are_summed_by_slug_and_job(client: TestClient, db: Session):
+    def create(slug, job, cost):
+        _create(db, model_config_slug=slug, job=job, cost_estimate_usd=Decimal(cost))
+
+    create("linden-family-ideas", "family-ideas", "2.00")
+    create("linden-family-ideas", "family-ideas", "3.00")
+    create("linden-family-ideas", "ideas-sample", "1.00")
+    create("linden-guidance-review", "family-ideas", "7.00")
+
+    def costs(**params):
+        resp = client.get("/analytics/costs", params=params)
+        assert resp.status_code == 200
+        return {r["group_value"]: Decimal(r["total_cost_usd"]) for r in resp.json()}
+
+    assert costs(group_by="job", model_config_slug="linden-family-ideas") == {
+        "family-ideas": Decimal("5.00"),
+        "ideas-sample": Decimal("1.00"),
+    }
+    assert costs(group_by="model_config_slug", job="family-ideas") == {
+        "linden-guidance-review": Decimal("7.00"),
+        "linden-family-ideas": Decimal("5.00"),
+    }
+
+
+def test_costs_group_by_prompt_version_and_account(client: TestClient, db: Session):
+    _create(db, prompt_version="p4.v1", account_hash="a" * 64)
+    _create(db, prompt_version="p4.v2", account_hash="a" * 64)
+
+    by_prompt = client.get("/analytics/costs", params={"group_by": "prompt_version"})
+    by_account = client.get("/analytics/costs", params={"group_by": "account_hash"})
+
+    assert {r["group_value"] for r in by_prompt.json()} == {"p4.v1", "p4.v2"}
+    [account] = by_account.json()
+    assert account["group_value"] == "a" * 64
+    assert Decimal(account["total_cost_usd"]) == Decimal("2.00")

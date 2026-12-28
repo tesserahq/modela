@@ -174,6 +174,11 @@ class SystemPromptRepository:
 
     def get_current_content_by_id(self, prompt_id: UUID) -> Optional[str]:
         """Return the current version content for the given prompt UUID."""
+        current = self.get_current_by_id(prompt_id)
+        return current[0] if current else None
+
+    def get_current_by_id(self, prompt_id: UUID) -> Optional[tuple[str, str]]:
+        """Return the current version's content and label (`<name>@<version number>`)."""
         prompt = self.get_system_prompt_by_id(prompt_id)
         if prompt is None or prompt.current_version_id is None:
             return None
@@ -182,7 +187,9 @@ class SystemPromptRepository:
             .filter(SystemPromptVersion.id == prompt.current_version_id)
             .first()
         )
-        return str(version.content) if version else None
+        if version is None:
+            return None
+        return str(version.content), f"{prompt.name}@{version.version_number}"
 
     def is_referenced_by_model_config(self, prompt_id: UUID) -> bool:
         """Return True if any ModelConfig (including soft-deleted) references this system prompt.

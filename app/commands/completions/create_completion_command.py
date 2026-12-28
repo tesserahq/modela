@@ -18,6 +18,7 @@ from app.db import SessionFactory
 from app.exceptions.completion_run_error import CompletionRunError
 from app.exceptions.resource_not_found_error import ResourceNotFoundError
 from app.inference import AgentRunner, build_model
+from app.inference.attribution import CallAttribution
 from app.infra.logging_config import get_logger
 from app.repositories.mcp_tool_catalog_repository import MCPToolCatalogRepository
 from app.repositories.model_config_repository import ModelConfigRepository
@@ -57,8 +58,11 @@ class CreateCompletionCommand:
         request_id: str,
         *,
         user_id: UUID,
+        attribution: CallAttribution | None = None,
     ) -> CompletionResponse:
-        config, config_system_prompt = await self._load_config(payload.model)
+        config, config_system_prompt, prompt_version = await self._load_config(
+            payload.model
+        )
         event_collector = self._event_collector_for(payload, config)
 
         result_model: type | None = None
@@ -70,7 +74,15 @@ class CreateCompletionCommand:
         )
 
         await UsageLimitGuard(self._sessions).check(config, project_id)
-        model = build_model(config, project_id, request_id, user_id=user_id)
+        model = build_model(
+            config,
+            project_id,
+            request_id,
+            user_id=user_id,
+            attribution=(attribution or CallAttribution()).with_config_prompt(
+                prompt_version
+            ),
+        )
 
         caller_system_prompts, messages, user_prompt = _split_messages(payload.messages)
         system_prompt_content = _merge_system_prompts(
@@ -127,8 +139,11 @@ class CreateCompletionCommand:
         request_id: str,
         *,
         user_id: UUID,
+        attribution: CallAttribution | None = None,
     ):
-        config, config_system_prompt = await self._load_config(payload.model)
+        config, config_system_prompt, prompt_version = await self._load_config(
+            payload.model
+        )
 
         if config.output_schema:
             raise HTTPException(
@@ -142,7 +157,15 @@ class CreateCompletionCommand:
         )
 
         await UsageLimitGuard(self._sessions).check(config, project_id)
-        model = build_model(config, project_id, request_id, user_id=user_id)
+        model = build_model(
+            config,
+            project_id,
+            request_id,
+            user_id=user_id,
+            attribution=(attribution or CallAttribution()).with_config_prompt(
+                prompt_version
+            ),
+        )
 
         caller_system_prompts, messages, user_prompt = _split_messages(payload.messages)
         system_prompt_content = _merge_system_prompts(

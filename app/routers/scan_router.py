@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends
 from app.auth.rbac import build_rbac_dependencies, infer_project
 from app.commands.scan.create_scan_command import CreateScanCommand
 from app.db import ShortSessions
+from app.inference.attribution import CallAttribution
+from app.routers.utils.dependencies import get_call_attribution
 from app.schemas.scan import ScanFileRequest, ScanResponse
 from tessera_sdk.server.dependencies.auth import get_current_user
 
@@ -22,6 +24,7 @@ async def scan_file(
     sessions: ShortSessions,
     project_id: str = Depends(infer_project),
     current_user=Depends(get_current_user),
+    attribution: CallAttribution = Depends(get_call_attribution),
 ):
     request_id = str(uuid.uuid4())
     return await CreateScanCommand(sessions).execute_file(
@@ -31,4 +34,5 @@ async def scan_file(
         project_id=project_id,
         request_id=request_id,
         user_id=current_user.id,
+        attribution=attribution,
     )

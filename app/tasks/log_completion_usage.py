@@ -21,6 +21,9 @@ def log_completion_usage(
     finish_reason: Optional[str],
     latency_ms: Optional[int] = None,
     created_by_id: Optional[str] = None,
+    job: Optional[str] = None,
+    prompt_version: Optional[str] = None,
+    account_hash: Optional[str] = None,
 ) -> None:
     from app.repositories.completion_request_repository import (
         CompletionRequestRepository,
@@ -44,6 +47,9 @@ def log_completion_usage(
                     latency_ms=latency_ms,
                     cost_estimate_usd=cost,
                     created_by_id=UUID(created_by_id) if created_by_id else None,
+                    job=job,
+                    prompt_version=prompt_version,
+                    account_hash=account_hash,
                 )
             )
     except Exception as exc:

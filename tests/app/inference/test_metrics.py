@@ -81,7 +81,9 @@ async def test_a_provider_request_counts_tokens_cost_and_latency(slug):
 @pytest.mark.asyncio
 async def test_a_streamed_request_counts_its_usage(slug):
     inner = MagicMock()
-    stream = SimpleNamespace(usage=SimpleNamespace(input_tokens=7, output_tokens=3))
+    stream = SimpleNamespace(
+        usage=SimpleNamespace(input_tokens=7, output_tokens=3), finish_reason="stop"
+    )
 
     @asynccontextmanager
     async def request_stream(*args, **kwargs):
