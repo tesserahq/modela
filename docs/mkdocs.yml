@@ -8,6 +8,7 @@ nav:
   - Guides:
       - Document Summarization: guides/document-summarization.md
       - Usage Limits: guides/usage-limits.md
+      - Document Types: guides/document-types.md
   - Integrations:
       - Overview: integrations/README.md
       - Tessera FWJ: integrations/tessera-fwj.md

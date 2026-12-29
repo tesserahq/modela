@@ -8,6 +8,13 @@ from pydantic_ai.messages import DocumentUrl, ImageUrl
 
 from app.commands.completions.schema_to_model import schema_to_model
 from app.commands.load_model_config import load_model_config
+from app.commands.scan.document_types import (
+    DOCUMENT_TYPE,
+    PROPOSED_TYPE,
+    catalog_instructions,
+    resolve_document_type,
+    with_document_type,
+)
 from app.db import SessionFactory
 from app.exceptions.invalid_parameter_error import InvalidParameterError
 from app.exceptions.resource_not_found_error import ResourceNotFoundError
@@ -15,7 +22,7 @@ from app.inference import AgentRunner, build_model
 from app.inference.attribution import CallAttribution
 from app.infra.telemetry import safe_instrument_span
 from app.repositories.model_config_repository import ModelConfigRepository
-from app.schemas.scan import ScanResponse
+from app.schemas.scan import DocumentTypeCatalog, ScanResponse
 from app.services.usage_limits import UsageLimitGuard
 from app.utils.url_validation import validate_file_url
 
@@ -51,6 +58,7 @@ class CreateScanCommand:
         *,
         user_id: UUID,
         attribution: CallAttribution | None = None,
+        catalog: DocumentTypeCatalog | None = None,
     ) -> ScanResponse:
         with safe_instrument_span(
             tracer,
@@ -74,7 +82,10 @@ class CreateScanCommand:
                     "Set an output_schema on the ModelConfig before using the scan endpoint."
                 )
 
-            output_type = schema_to_model(config.output_schema)
+            output_schema = config.output_schema
+            if catalog is not None:
+                output_schema = with_document_type(output_schema)
+            output_type = schema_to_model(output_schema)
             await UsageLimitGuard(self._sessions).check(config, project_id)
             model = build_model(
                 config,
@@ -92,12 +103,23 @@ class CreateScanCommand:
                 "Please extract the requested information from the following document.",
                 _make_content_part(file_url, mime_type),
             ]
+            if catalog is not None:
+                user_prompt.insert(1, catalog_instructions(catalog))
 
             result = await AgentRunner(model).run(
                 user_prompt,
                 system_prompt=system_prompt_content,
                 output_type=output_type,
             )
+
+            data = result.output
+            if catalog is not None:
+                data = resolve_document_type(data, catalog)
+                proposed = data[PROPOSED_TYPE] is not None
+                span.set_attribute("scan.document_type.proposed", proposed)
+                # A proposed key was written from the document: keep it out of traces.
+                if not proposed:
+                    span.set_attribute("scan.document_type", data[DOCUMENT_TYPE])
 
             logger.info(
                 "scan complete",
@@ -110,7 +132,7 @@ class CreateScanCommand:
             )
 
             return ScanResponse(
-                data=result.output,
+                data=data,
                 model=config.slug,
                 request_id=request_id,
             )

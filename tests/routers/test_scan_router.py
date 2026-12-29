@@ -219,3 +219,91 @@ def test_scan_file_missing_file_url_returns_422(
     response = client.post("/scan/file", json={})
 
     assert response.status_code == 422
+
+
+# --- catalog of document types (#162) ---
+
+_CATALOG = {
+    "country": "ES",
+    "types": [
+        {
+            "key": "es.vehicle.itv_card",
+            "label": "Tarjeta ITV",
+            "fields": ["license_plate"],
+        }
+    ],
+}
+
+
+def _scan_with(client: TestClient, answer: dict, **payload):
+    """Scan while the model gives `answer`; returns the response and the run's mock."""
+    result = _mock_agent_run()
+    result.output.model_dump.return_value = answer
+    with patch(
+        "app.inference.agent_runner.Agent.run",
+        new_callable=AsyncMock,
+        return_value=result,
+    ) as run:
+        response = client.post(
+            "/scan/file",
+            json={"file_url": "https://example.com/itv.pdf", **payload},
+        )
+    return response, run
+
+
+def test_scan_file_returns_a_type_from_the_catalog(
+    client: TestClient, default_scan_config
+):
+    response, run = _scan_with(
+        client,
+        {"document_type": "es.vehicle.itv_card", "proposed_type": None},
+        catalog=_CATALOG,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["data"]["document_type"] == "es.vehicle.itv_card"
+    assert response.json()["data"]["proposed_type"] is None
+    prompt = run.call_args.args[0]
+    assert "es.vehicle.itv_card: Tarjeta ITV; license_plate" in prompt[1]
+
+
+def test_scan_file_returns_a_proposed_type(client: TestClient, default_scan_config):
+    response, _ = _scan_with(
+        client,
+        {
+            "document_type": "es.vehicle.ivtm_receipt",
+            "proposed_type": {
+                "key": "es.vehicle.ivtm_receipt",
+                "label_en": "Vehicle tax receipt",
+                "label_es": "Recibo del IVTM",
+            },
+        },
+        catalog=_CATALOG,
+    )
+
+    assert response.json()["data"] == {
+        "document_type": "es.vehicle.ivtm_receipt",
+        "proposed_type": {
+            "key": "es.vehicle.ivtm_receipt",
+            "labels": {"en": "Vehicle tax receipt", "es": "Recibo del IVTM"},
+        },
+    }
+
+
+def test_scan_file_without_a_catalog_is_unchanged(
+    client: TestClient, default_scan_config
+):
+    answer = {"document_type": "whatever the config says"}
+    response, run = _scan_with(client, answer)
+
+    assert response.json()["data"] == answer
+    assert len(run.call_args.args[0]) == 2
+
+
+def test_scan_file_with_a_malformed_catalog_returns_422(
+    client: TestClient, default_scan_config
+):
+    response, run = _scan_with(client, {}, catalog={"country": "Spain"})
+
+    assert response.status_code == 422
+    run.assert_not_called()

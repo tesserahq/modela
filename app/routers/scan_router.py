@@ -35,4 +35,5 @@ async def scan_file(
         request_id=request_id,
         user_id=current_user.id,
         attribution=attribution,
+        catalog=payload.catalog,
     )
