@@ -19,7 +19,7 @@ from tessera_sdk.infra import current_session, on_commit, savepoint
 from tessera_sdk.infra.database import DatabaseManager
 from tessera_sdk.server.dependencies import create_db_dependency
 from sqlalchemy.orm import declarative_base
-from sqlalchemy import event
+from sqlalchemy import Engine, event
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import with_loader_criteria
 
@@ -37,6 +37,7 @@ __all__ = [
     "on_commit",
     "savepoint",
     "session_scope",
+    "use_utc_sessions",
 ]
 
 Base = declarative_base()
@@ -60,6 +61,22 @@ def _add_soft_delete_criteria(execute_state):
         )
 
 
+def use_utc_sessions(engine: Engine) -> None:
+    """Open every connection of ``engine`` with its session time zone set to UTC.
+
+    Timestamp columns have no time zone: Postgres converts the aware values the
+    app writes to the session's time zone and drops the offset. Code that reads
+    them expects UTC, so the server's default must not decide (#183). Apply it
+    to every engine the app creates.
+    """
+
+    @event.listens_for(engine, "do_connect")
+    def _set_utc(dialect, conn_rec, cargs, cparams):
+        # A startup option costs no extra query, and a rollback can't undo it.
+        # The last -c wins over one already in the URL.
+        cparams["options"] = f"{cparams.get('options', '')} -c timezone=UTC".strip()
+
+
 # Initialize database manager
 settings = get_settings()
 db_manager = DatabaseManager(
@@ -75,6 +92,7 @@ db_manager = DatabaseManager(
 )
 
 engine = db_manager.engine
+use_utc_sessions(engine)
 SessionLocal = db_manager.SessionLocal
 
 # One managed session per execution: routes declare `db: DbSession`; the

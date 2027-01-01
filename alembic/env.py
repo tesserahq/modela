@@ -3,7 +3,7 @@ from logging.config import fileConfig
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 from alembic import context
-from app.db import Base
+from app.db import Base, use_utc_sessions
 from app.config import Settings
 import app.models  # noqa: F401 — registers all models with Base.metadata
 
@@ -90,6 +90,7 @@ def run_migrations_online() -> None:
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
+    use_utc_sessions(connectable)
 
     with connectable.connect() as connection:
         context.configure(
