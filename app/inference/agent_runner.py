@@ -2,7 +2,7 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-import httpx
+import httpx2
 from opentelemetry import trace
 from pydantic_ai import Agent, ToolOutput
 from pydantic_ai.exceptions import (
@@ -42,7 +42,7 @@ def _classify_provider_error(error: ModelAPIError) -> ProviderError:
 
     pydantic-ai wraps SDK failures in ModelAPIError; an SDK timeout (e.g.
     openai.APITimeoutError) is chained from the transport's
-    httpx.TimeoutException, so the cause chain identifies it without
+    httpx2.TimeoutException, so the cause chain identifies it without
     importing each provider SDK.
     """
     if isinstance(error, ModelHTTPError):
@@ -51,7 +51,7 @@ def _classify_provider_error(error: ModelAPIError) -> ProviderError:
         return ProviderError(str(error))
     cause = error.__cause__
     while cause is not None:
-        if isinstance(cause, (httpx.TimeoutException, TimeoutError)):
+        if isinstance(cause, (httpx2.TimeoutException, TimeoutError)):
             return ProviderTimeoutError(str(error))
         cause = cause.__cause__
     return ProviderError(str(error))

@@ -2,8 +2,9 @@ from datetime import UTC, datetime
 
 import httpx
 from openai import OpenAI
-from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
 from pydantic_ai.providers.openai import OpenAIProvider
+from pydantic_ai.settings import ModelSettings
 
 from app.config import get_settings
 from app.inference.adapters.base import BaseProviderAdapter
@@ -28,17 +29,51 @@ class OpenAIProviderAdapter(BaseProviderAdapter):
         top_p=ParameterSpec(default=1.0, min=0.0, max=1.0),
     )
 
-    # Grouped by family (4.1, 4o, o-series). When adding a new model, insert
-    # it into its family group rather than appending to the end, so the
-    # model picker stays grouped.
+    # Grouped by family, newest first. When adding a new model, insert it into
+    # its family group rather than appending to the end, so the model picker
+    # stays grouped. Retired ids are removed; ids with an announced shutdown
+    # stay until then, so ModelConfigs still using them keep their pricing.
     _models = [
-        ProviderModelSchema(id="gpt-4.1", name="GPT-4.1"),
-        ProviderModelSchema(id="gpt-4.1-mini", name="GPT-4.1 Mini"),
-        ProviderModelSchema(id="gpt-4.1-nano", name="GPT-4.1 Nano"),
-        ProviderModelSchema(id="gpt-4o", name="GPT-4o"),
-        ProviderModelSchema(id="gpt-4o-mini", name="GPT-4o Mini"),
-        ProviderModelSchema(id="o3", name="o3"),
-        ProviderModelSchema(id="o4-mini", name="o4 Mini"),
+        ProviderModelSchema(
+            id="gpt-6.3-astra",
+            name="GPT-6.3 Astra",
+            description="Flagship model, best for complex reasoning and coding.",
+        ),
+        ProviderModelSchema(
+            id="gpt-6.2-sol",
+            name="GPT-6.2 Sol",
+            description="Everyday and agentic work, balancing capability and cost.",
+        ),
+        ProviderModelSchema(
+            id="gpt-6.1-terra",
+            name="GPT-6.1 Terra",
+            description="Fast and efficient, good at visual tasks.",
+        ),
+        ProviderModelSchema(
+            id="gpt-6-luna",
+            name="GPT-6 Luna",
+            description="Cheapest, best for high-volume, cost-sensitive tasks.",
+        ),
+        ProviderModelSchema(
+            id="gpt-4.1",
+            name="GPT-4.1",
+            description="Shuts down on January 14, 2027. Use GPT-6 Luna instead.",
+        ),
+        ProviderModelSchema(
+            id="gpt-4.1-mini",
+            name="GPT-4.1 Mini",
+            description="Shuts down on January 14, 2027. Use GPT-6 Luna instead.",
+        ),
+        ProviderModelSchema(
+            id="gpt-4o",
+            name="GPT-4o",
+            description="Shuts down on January 14, 2027. Use GPT-6 Luna instead.",
+        ),
+        ProviderModelSchema(
+            id="gpt-4o-mini",
+            name="GPT-4o Mini",
+            description="Shuts down on January 14, 2027. Use GPT-6 Luna instead.",
+        ),
     ]
 
     _embedding_models = [
@@ -48,14 +83,24 @@ class OpenAIProviderAdapter(BaseProviderAdapter):
 
     def create_model(
         self, model_name: str, api_key: str | None = None
-    ) -> OpenAIChatModel:
+    ) -> OpenAIChatModel | OpenAIResponsesModel:
         key = api_key if api_key is not None else get_settings().openai_api_key
         if not key:
             raise ValueError("OPENAI_API_KEY is not configured")
-        return OpenAIChatModel(
-            model_name,
-            provider=OpenAIProvider(api_key=key),
-        )
+        provider = OpenAIProvider(api_key=key)
+        model = OpenAIChatModel(model_name, provider=provider)
+        if not model.profile.get(
+            "openai_chat_function_tools_require_reasoning_off", False
+        ):
+            return model
+        # Chat Completions refuses tools, structured output included, while a
+        # model reasons. Turn reasoning off where the model allows it; the
+        # models that always reason need the Responses API.
+        if model.profile.get("openai_supports_reasoning_effort_none", False):
+            return OpenAIChatModel(
+                model_name, provider=provider, settings=ModelSettings(thinking=False)
+            )
+        return OpenAIResponsesModel(model_name, provider=provider)
 
     def create_embeddings(
         self, model_name: str, texts: list[str], api_key: str | None = None

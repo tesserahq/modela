@@ -33,13 +33,13 @@ black = "^26.12.0"
 ruff = "0.17.8"
 python-jose = "^3.3.0"
 
-opentelemetry-instrumentation-fastapi = "^0.63b1"
-opentelemetry-instrumentation-sqlalchemy = "^0.63b1"
-opentelemetry-instrumentation-logging = "^0.63b1"
-opentelemetry-instrumentation-requests = "^0.63b1"
-opentelemetry-instrumentation-httpx = "^0.63b1"
+opentelemetry-instrumentation-fastapi = "^0.66b1"
+opentelemetry-instrumentation-sqlalchemy = "^0.66b1"
+opentelemetry-instrumentation-logging = "^0.66b1"
+opentelemetry-instrumentation-requests = "^0.66b1"
+opentelemetry-instrumentation-httpx = "^0.66b1"
 prometheus-fastapi-instrumentator = "^8.1.1"
-opentelemetry-instrumentation-celery = "0.63b1"
+opentelemetry-instrumentation-celery = "^0.66b1"
 opentelemetry-exporter-otlp-proto-grpc = "^1.42.1"
 grpcio = "^1.86.1"
 opentelemetry-sdk = "^1.42.1"
@@ -62,7 +62,13 @@ mako = "^1.4.3"
 faststream = {extras = ["nats"], version = "^0.7.9"}
 
 pydantic = {extras = ["email"], version = "^2.14.4"}
-pydantic-ai = {extras = ["openai"], version = "^2.0.0"}
+# The slim package: the full one pulls in logfire, which pins OpenTelemetry.
+pydantic-ai-slim = {extras = ["anthropic", "openai"], version = "^2.85.0"}
+# 2.x moves to Anthropic API version 2026-10-21, which refuses temperature and
+# top_p on every model. ModelConfigs on Claude Haiku 4.5 still rely on them.
+anthropic = ">=1.15,<2"
+# The provider SDKs' HTTP client; its timeouts are classified in app/inference.
+httpx2 = "^2.15.1"
 pydantic-settings = "^2.16.4"
 
 fastmcp = "^3.3.1"

@@ -68,22 +68,24 @@ def test_http_response_hook_records_provider_request_id():
     )
 
 
-def test_setup_tracing_exports_all_spans_and_instruments_httpx():
+def test_setup_tracing_exports_all_spans_and_instruments_both_http_clients():
     with (
         patch("app.telemetry.OTLPSpanExporter"),
         patch("app.telemetry.BatchSpanProcessor"),
         patch("app.telemetry.trace.set_tracer_provider"),
         patch("app.telemetry.RequestsInstrumentor") as requests_instrumentor,
         patch("app.telemetry.HTTPXClientInstrumentor") as httpx_instrumentor,
+        patch("app.telemetry.HTTPX2ClientInstrumentor") as httpx2_instrumentor,
     ):
         provider = setup_tracing(endpoint="http://collector:4317")
 
     assert isinstance(provider.sampler, ScanAlwaysOnSampler)
     requests_instrumentor.return_value.instrument.assert_called_once()
-    httpx_instrumentor.return_value.instrument.assert_called_once()
-    kwargs = httpx_instrumentor.return_value.instrument.call_args.kwargs
-    assert kwargs["tracer_provider"] is provider
-    assert kwargs["request_hook"] is _sanitize_http_request_span
-    assert kwargs["async_request_hook"] is _sanitize_async_http_request_span
-    assert kwargs["response_hook"] is _set_http_response_metadata
-    assert kwargs["async_response_hook"] is _set_async_http_response_metadata
+    for instrumentor in (httpx_instrumentor, httpx2_instrumentor):
+        instrumentor.return_value.instrument.assert_called_once()
+        kwargs = instrumentor.return_value.instrument.call_args.kwargs
+        assert kwargs["tracer_provider"] is provider
+        assert kwargs["request_hook"] is _sanitize_http_request_span
+        assert kwargs["async_request_hook"] is _sanitize_async_http_request_span
+        assert kwargs["response_hook"] is _set_http_response_metadata
+        assert kwargs["async_response_hook"] is _set_async_http_response_metadata

@@ -14,7 +14,7 @@ Two levels are counted:
 
 from enum import StrEnum
 
-import httpx
+import httpx2
 from prometheus_client import Counter, Histogram
 from pydantic_ai.exceptions import (
     ModelAPIError,
@@ -110,7 +110,7 @@ def provider_error_type(error: BaseException) -> ProviderErrorType:
         return ProviderErrorType.CLIENT_ERROR
     cause: BaseException | None = error
     while cause is not None:
-        if isinstance(cause, (httpx.TimeoutException, TimeoutError)):
+        if isinstance(cause, (httpx2.TimeoutException, TimeoutError)):
             return ProviderErrorType.TIMEOUT
         cause = cause.__cause__
     return ProviderErrorType.CONNECTION

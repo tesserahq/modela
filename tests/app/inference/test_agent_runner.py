@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
+import httpx2
 import openai
 import pytest
 from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError
@@ -27,7 +28,7 @@ from app.inference.agent_runner import (
 def _sdk_timeout() -> ModelAPIError:
     request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
     sdk_error = openai.APITimeoutError(request=request)
-    sdk_error.__cause__ = httpx.ReadTimeout("timed out", request=request)
+    sdk_error.__cause__ = httpx2.ReadTimeout("timed out", request=request)
     error = ModelAPIError(model_name="gpt-4o", message="Request timed out.")
     error.__cause__ = sdk_error
     return error

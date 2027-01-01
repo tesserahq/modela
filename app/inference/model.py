@@ -16,7 +16,11 @@ from app.inference.adapters.parameter_validation import (
     resolve_provider_settings,
 )
 from app.inference.attribution import CallAttribution
-from app.inference.output_rejection import log_rejected_output, output_retries
+from app.inference.output_rejection import (
+    RejectedOutput,
+    log_rejected_output,
+    output_retries,
+)
 from app.infra.metrics import record_provider_error, record_provider_request
 from app.infra.telemetry import safe_instrument_span
 from app.models.model_config import ModelConfig
@@ -48,11 +52,24 @@ class ModelaModel(Model):
         self._user_id = user_id
         self._attribution = attribution or CallAttribution()
         self._request_attempt = 0
+        self._rejected_outputs: list[RejectedOutput] = []
 
     @property
     def modela_config(self) -> ModelConfig:
         """The ModelConfig this model applies."""
         return self._model_config
+
+    def _can_force_output_tool(self) -> bool:
+        """Whether turning thinking off lets a structured answer be forced.
+
+        These models don't think when a tool call is forced, so pydantic-ai
+        stops forcing it while thinking is on. Structured answers keep the
+        forced call, and the cost and latency that come with it.
+        """
+        profile = self._inner.profile
+        return profile.get("supports_forced_tool_choice", True) and profile.get(
+            "forced_tool_choice_disables_thinking", False
+        )
 
     def _next_request_attempt(self) -> int:
         self._request_attempt += 1
@@ -112,15 +129,29 @@ class ModelaModel(Model):
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         await self._inner.__aexit__(exc_type, exc_val, exc_tb)
 
+    def prepare_messages(
+        self,
+        messages: list[ModelMessage],
+        model_request_parameters: ModelRequestParameters | None = None,
+    ) -> list[ModelMessage]:
+        # The provider's own model rewrites retries into plain prompts, so a
+        # rejected answer can only be recognized before that.
+        if model_request_parameters is not None:
+            self._rejected_outputs = output_retries(messages, model_request_parameters)
+        return self._inner.prepare_messages(messages, model_request_parameters)
+
     async def request(
         self,
         messages: list[ModelMessage],
         model_settings: ModelSettings | None,
         model_request_parameters: ModelRequestParameters,
     ) -> ModelResponse:
-        for retry in output_retries(messages, model_request_parameters):
+        for retry in self._rejected_outputs:
             log_rejected_output(self._model_config.slug, retry)
+        self._rejected_outputs = []
         effective_settings = _apply_config_params(self._model_config, model_settings)
+        if model_request_parameters.output_tools and self._can_force_output_tool():
+            effective_settings.setdefault("thinking", False)
         attempt = self._next_request_attempt()
         with safe_instrument_span(
             tracer,

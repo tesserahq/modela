@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import httpx
+import httpx2
 import pytest
 from prometheus_client import REGISTRY, generate_latest
 from pydantic_ai.exceptions import (
@@ -82,7 +83,9 @@ async def test_a_provider_request_counts_tokens_cost_and_latency(slug):
 async def test_a_streamed_request_counts_its_usage(slug):
     inner = MagicMock()
     stream = SimpleNamespace(
-        usage=SimpleNamespace(input_tokens=7, output_tokens=3), finish_reason="stop"
+        usage=SimpleNamespace(input_tokens=7, output_tokens=3),
+        finish_reason="stop",
+        _request_start_ns=None,
     )
 
     @asynccontextmanager
@@ -114,7 +117,7 @@ async def test_a_failed_provider_request_counts_its_error_type(slug):
 
 def _timeout() -> ModelAPIError:
     error = ModelAPIError("gpt-4o", "Request timed out.")
-    error.__cause__ = httpx.ReadTimeout("timed out")
+    error.__cause__ = httpx2.ReadTimeout("timed out")
     return error
 
 
