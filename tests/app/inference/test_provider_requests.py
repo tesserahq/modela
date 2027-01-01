@@ -82,6 +82,7 @@ async def test_models_that_always_reason_use_the_responses_api(send, model, stru
     path, _, body = await send("openai", model, temperature=1.0, structured=structured)
 
     assert path == "/v1/responses"
+    assert body["store"] is False
     assert body["tools"]
     assert "temperature" not in body
 

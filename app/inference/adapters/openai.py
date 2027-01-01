@@ -2,7 +2,11 @@ from datetime import UTC, datetime
 
 import httpx
 from openai import OpenAI
-from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
+from pydantic_ai.models.openai import (
+    OpenAIChatModel,
+    OpenAIResponsesModel,
+    OpenAIResponsesModelSettings,
+)
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.settings import ModelSettings
 
@@ -100,7 +104,12 @@ class OpenAIProviderAdapter(BaseProviderAdapter):
             return OpenAIChatModel(
                 model_name, provider=provider, settings=ModelSettings(thinking=False)
             )
-        return OpenAIResponsesModel(model_name, provider=provider)
+        # Unlike Chat Completions, it stores prompts and answers unless told not to.
+        return OpenAIResponsesModel(
+            model_name,
+            provider=provider,
+            settings=OpenAIResponsesModelSettings(openai_store=False),
+        )
 
     def create_embeddings(
         self, model_name: str, texts: list[str], api_key: str | None = None
