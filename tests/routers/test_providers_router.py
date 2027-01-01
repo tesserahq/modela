@@ -68,6 +68,18 @@ def test_list_providers_includes_pricing_for_known_models(client):
     assert float(gpt_4o["output_price_per_mtok"]) > 0
 
 
+def test_every_listed_model_has_pricing(client):
+    """A model without a price is logged at $0 and escapes its budget."""
+    unpriced = [
+        model["id"]
+        for provider in client.get("/providers").json()
+        for model in provider["models"]
+        if not (model["input_price_per_mtok"] and model["output_price_per_mtok"])
+    ]
+
+    assert unpriced == []
+
+
 def test_list_providers_omits_pricing_for_unrecognized_models(client):
     real_calc_price = genai_prices.calc_price
 
@@ -98,7 +110,7 @@ def test_list_providers_groups_models_by_family(client):
     _assert_contiguous_families(anthropic_ids, ("opus", "sonnet", "haiku", "fable"))
 
     openai_ids = [m["id"] for m in providers["openai"]["models"]]
-    _assert_contiguous_families(openai_ids, ("4.1", "4o", "o3", "o4"))
+    _assert_contiguous_families(openai_ids, ("gpt-6", "4.1", "4o"))
 
 
 def test_list_providers_includes_embedding_models(client):

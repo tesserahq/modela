@@ -75,6 +75,7 @@ async def test_request_stream_enqueues_usage_off_event_loop_thread():
     stream = SimpleNamespace(
         usage=SimpleNamespace(input_tokens=17, output_tokens=5),
         finish_reason="length",
+        _request_start_ns=None,
     )
 
     @asynccontextmanager

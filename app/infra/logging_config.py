@@ -74,6 +74,8 @@ class LoggingConfig:
             # Set third-party loggers to higher levels
             "httpx": logging.WARNING,
             "httpcore": logging.WARNING,
+            "httpx2": logging.WARNING,
+            "httpcore2": logging.WARNING,
             "openai": logging.WARNING,
             "urllib3": logging.WARNING,
             "sqlalchemy": logging.WARNING,

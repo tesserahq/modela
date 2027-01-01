@@ -7,7 +7,13 @@ schema's own field paths are logged, never values or messages.
 
 from collections import Counter
 
-from pydantic_ai.messages import ModelMessage, ModelRequest, RetryPromptPart
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    RetryFeedbackPart,
+    RetryInfo,
+    ToolReturnPart,
+)
 from pydantic_ai.models import ModelRequestParameters
 from pydantic_core import ValidationError
 
@@ -17,10 +23,14 @@ logger = get_logger()
 
 _MAX_REASONS = 10
 
+# A rejected output tool call is that call's own result; an answer given any
+# other way (text, native output) has no call and comes back as feedback.
+RejectedOutput = RetryFeedbackPart | ToolReturnPart
+
 
 def output_retries(
     messages: list[ModelMessage], parameters: ModelRequestParameters
-) -> list[RetryPromptPart]:
+) -> list[RejectedOutput]:
     """The rejected structured answers this request asks the model to redo.
 
     Retries of ordinary tool calls are left out.
@@ -31,25 +41,32 @@ def output_retries(
     return [
         part
         for part in messages[-1].parts
-        if isinstance(part, RetryPromptPart)
-        and (part.tool_name is None or part.tool_name in output_tools)
+        if isinstance(part, RetryFeedbackPart)
+        or (
+            isinstance(part, ToolReturnPart)
+            and part.outcome == "retried"
+            and part.tool_name in output_tools
+        )
     ]
 
 
-def retry_from(error: BaseException) -> RetryPromptPart | None:
+def retry_from(error: BaseException) -> RejectedOutput | None:
     """The rejection behind an error raised once retries ran out, if any."""
     cause: BaseException | None = error
     while cause is not None:
         if isinstance(cause, ValidationError):
-            return RetryPromptPart.from_error(cause)
+            return RetryFeedbackPart(
+                content=cause.errors(include_url=False, include_context=False),
+                retry=RetryInfo(cause="validation_error"),
+            )
         retry = getattr(cause, "tool_retry", None)
-        if isinstance(retry, RetryPromptPart):
+        if isinstance(retry, RejectedOutput):
             return retry
         cause = cause.__cause__
     return None
 
 
-def rejection_reasons(retry: RetryPromptPart) -> str:
+def rejection_reasons(retry: RejectedOutput) -> str:
     """For example ``list_type at ideas; missing at ideas.*.year (x8)``."""
     if isinstance(retry.content, str):
         # Free text written for the model; it can quote the answer.
@@ -67,7 +84,7 @@ def rejection_reasons(retry: RetryPromptPart) -> str:
 
 
 def log_rejected_output(
-    config_slug: str, retry: RetryPromptPart, *, final: bool = False
+    config_slug: str, retry: RejectedOutput, *, final: bool = False
 ) -> None:
     logger.warning(
         "Structured answer rejected for ModelConfig %s, %s: %s",

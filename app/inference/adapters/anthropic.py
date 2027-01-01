@@ -30,6 +30,11 @@ class AnthropicProviderAdapter(BaseProviderAdapter):
     # rather than appending to the end, so the model picker stays grouped.
     _models = [
         ProviderModelSchema(
+            id="claude-opus-5-6",
+            name="Claude Opus 5.6",
+            description="Most capable model, best for complex reasoning, agentic tasks, and hard coding problems.",
+        ),
+        ProviderModelSchema(
             id="claude-opus-5",
             name="Claude Opus 5",
             description="Most capable model, best for complex reasoning, agentic tasks, and hard coding problems.",
@@ -52,7 +57,12 @@ class AnthropicProviderAdapter(BaseProviderAdapter):
         ProviderModelSchema(
             id="claude-opus-4-5-20251101",
             name="Claude Opus 4.5",
-            description="Most capable model, best for complex reasoning, agentic tasks, and hard coding problems.",
+            description="Shuts down on January 22, 2027. Use Claude Opus 5.6 instead.",
+        ),
+        ProviderModelSchema(
+            id="claude-sonnet-5-6",
+            name="Claude Sonnet 5.6",
+            description="Balanced default, strong performance at lower cost and latency than Opus.",
         ),
         ProviderModelSchema(
             id="claude-sonnet-5",
@@ -65,14 +75,19 @@ class AnthropicProviderAdapter(BaseProviderAdapter):
             description="Balanced default, strong performance at lower cost and latency than Opus.",
         ),
         ProviderModelSchema(
-            id="claude-sonnet-4-5-20250929",
-            name="Claude Sonnet 4.5",
-            description="Balanced default, strong performance at lower cost and latency than Opus.",
+            id="claude-haiku-5-5",
+            name="Claude Haiku 5.5",
+            description="Fastest and cheapest, best for high-volume, latency-sensitive tasks.",
         ),
         ProviderModelSchema(
             id="claude-haiku-4-5-20251001",
             name="Claude Haiku 4.5",
             description="Fastest and cheapest, best for high-volume, latency-sensitive tasks.",
+        ),
+        ProviderModelSchema(
+            id="claude-fable-5-2",
+            name="Claude Fable 5.2",
+            description="Best for creative and long-form writing, storytelling, and open-ended content generation.",
         ),
         ProviderModelSchema(
             id="claude-fable-5-1",
