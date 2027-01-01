@@ -8,7 +8,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from fastapi import Request
 from fastapi.security import HTTPAuthorizationCredentials
-from app.db import get_db, get_session_scope
+from app.db import get_db, get_session_scope, use_utc_sessions
 from tessera_sdk.testing import execution_boundary as sdk_execution_boundary
 from tessera_sdk.testing import managed_db_override
 from tessera_sdk.infra.transactions import bind_session
@@ -106,6 +106,7 @@ def engine():
 
     # Create PostgreSQL engine for testing
     engine = create_engine(settings.database_url)
+    use_utc_sessions(engine)
 
     logger.debug("Running migrations...")
 
