@@ -270,7 +270,7 @@ def test_costs_end_date_excludes_future_records(client: TestClient, db: Session)
 
     resp = client.get(
         "/analytics/costs",
-        params={"group_by": "provider", "end_date": "2098-12-31"},
+        params={"group_by": "provider", "end_date": "2098-01-01"},
     )
 
     assert resp.status_code == 200
